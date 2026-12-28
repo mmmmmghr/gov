@@ -391,6 +391,7 @@ export class DemoGovernance implements Governance {
       name: roleNames[role],
       email: 'demo@example.ir',
       role,
+      roles: [role],
       levelId: role === 'manager' ? 'lv-3' : 'lv-4',
       teamIds: role === 'manager' ? ['t-mkt'] : [],
       managedTeamIds: role === 'manager' ? ['t-mkt', 't-eng'] : [],

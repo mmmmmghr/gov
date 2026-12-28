@@ -5,7 +5,7 @@ import { dateTime, n } from '@/lib/format'
 import { exportCsv, exportXlsx, type Sheet } from '@/lib/export'
 import { useAction, useGateway, useGovData, useWritable } from '@/lib/gateway'
 import type { AdminChange, Decision, GovEvent, Revealed } from '@/lib/gov-types'
-import { gatewayRoles, roleLabels } from '@/lib/roles'
+import { gatewayRoles, hasAnyRole, roleLabels } from '@/lib/roles'
 import TechnicalLog from './audit/Technical'
 
 type Tab = 'events' | 'changes' | 'technical'
@@ -176,7 +176,7 @@ function Changes() {
 }
 
 export default function Audit() {
-  const { role } = useGateway()
+  const { roles } = useGateway()
   const [tab, setTab] = useState<Tab>('events')
   return (
     <>
@@ -188,7 +188,7 @@ export default function Audit() {
         tabs={[
           { id: 'events', label: 'رویدادهای حکمرانی' },
           { id: 'changes', label: 'تغییرات مدیران' },
-          ...(gatewayRoles.includes(role) ? [{ id: 'technical' as Tab, label: 'لاگ فنی' }] : []),
+          ...(hasAnyRole(roles, gatewayRoles) ? [{ id: 'technical' as Tab, label: 'لاگ فنی' }] : []),
         ]}
       />
       {tab === 'events' && <Events />}

@@ -3,7 +3,7 @@ import { DecisionBadge, Score, decisionLabel } from '@/components/gov'
 import { money, n, pct, relativeTime } from '@/lib/format'
 import { useGateway, useGatewayData, useGovData } from '@/lib/gateway'
 import type { Decision, GovEvent } from '@/lib/gov-types'
-import { gatewayRoles } from '@/lib/roles'
+import { gatewayRoles, hasAnyRole } from '@/lib/roles'
 
 function GovernanceSummary() {
   const { role } = useGateway()
@@ -56,12 +56,12 @@ function GovernanceSummary() {
 }
 
 export default function Overview() {
-  const { role } = useGateway()
+  const { roles } = useGateway()
   return (
     <>
       <PageHeader title="نمای کلی" subtitle="ریسک، تصمیم‌های دروازه‌بان، هزینه‌ها و مصرف مدل‌ها در یک نگاه." />
       <GovernanceSummary />
-      {gatewayRoles.includes(role) && <GatewayOverview />}
+      {hasAnyRole(roles, gatewayRoles) && <GatewayOverview />}
     </>
   )
 }

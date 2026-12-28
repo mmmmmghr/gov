@@ -4,7 +4,7 @@ import { BandLegend, RiskBands } from '@/components/gov'
 import { n } from '@/lib/format'
 import { useAction, useGateway, useGatewayData, useGovData, useModelNames, useWritable } from '@/lib/gateway'
 import type { Level } from '@/lib/gov-types'
-import { gatewayRoles } from '@/lib/roles'
+import { gatewayRoles, hasAnyRole } from '@/lib/roles'
 
 const empty: Level = { id: '', name: '', rank: 1, allowUpTo: 25, attestUpTo: 50, approvalUpTo: 75, debtCap: 150, models: [], members: 0 }
 
@@ -97,7 +97,7 @@ function TeamMatrix({ models }: { models: string[] }) {
 }
 
 export default function Levels() {
-  const { governance, role } = useGateway()
+  const { governance, roles } = useGateway()
   const levels = useGovData((g) => g.levels.list())
   const names = useModelNames()
   const action = useAction()
@@ -181,7 +181,7 @@ export default function Levels() {
         </div>
       </Card>
 
-      {gatewayRoles.includes(role) && <TeamMatrix models={names} />}
+      {hasAnyRole(roles, gatewayRoles) && <TeamMatrix models={names} />}
 
       <Dialog open={!!editing} title={editing?.id ? `ویرایش سطح «${editing.name}»` : 'سطح جدید'} onClose={() => setEditing(null)}>
         {editing && <LevelDialog key={editing.id || 'new'} level={editing} models={names} onClose={() => setEditing(null)} />}

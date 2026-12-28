@@ -1,9 +1,9 @@
 import { useGateway } from '@/lib/gateway'
 import type { Role } from '@/lib/gov-types'
-import { allRoles, navGroups, roleLabels } from '@/lib/roles'
+import { allRoles, canView, navGroups, roleLabels } from '@/lib/roles'
 
 export default function Sidebar({ current, open, onNavigate }: { current: string; open: boolean; onNavigate: () => void }) {
-  const { connection, prefs, me, role, governance, switchDemoRole } = useGateway()
+  const { connection, prefs, me, role, roles, governance, switchDemoRole } = useGateway()
   const status = connection?.mode === 'service' ? 'متصل به بک‌اند' : connection?.mode === 'direct' ? 'حالت توسعه' : 'حالت نمایشی'
   return (
     <nav
@@ -20,7 +20,7 @@ export default function Sidebar({ current, open, onNavigate }: { current: string
       <p className="font-fa-bold text-[10px] font-bold text-nav-sub">{prefs.orgName} / فضای کاری</p>
       <div className="flex flex-col gap-5">
         {navGroups.map((g) => {
-          const items = g.pages.filter((p) => p.view.includes(role))
+          const items = g.pages.filter((p) => canView(p.id, roles) || (p.id === 'settings' && !!connection))
           if (!items.length) return null
           return (
             <div key={g.label} className="flex flex-col gap-1.5">
@@ -51,13 +51,13 @@ export default function Sidebar({ current, open, onNavigate }: { current: string
       <div className="mt-auto flex flex-col gap-2 rounded-[10px] bg-white/5 p-3 text-[12px] text-nav-text">
         <div className="flex flex-col gap-0.5">
           <span className="font-fa-bold text-[13px] font-bold text-white">{me?.name ?? '—'}</span>
-          <span className="text-nav-sub">{roleLabels[role]}</span>
+          <span className="text-nav-sub">{role ? roleLabels[role] : 'بدون نقش در کنسول'}</span>
         </div>
         {governance.demo && (
           <label className="flex flex-col gap-1">
             <span className="text-[11px] text-nav-sub">مشاهده به‌عنوان (نمایشی)</span>
             <select
-              value={role}
+              value={role ?? ''}
               onChange={(e) => switchDemoRole(e.target.value as Role)}
               className="h-8 rounded-[6px] border border-nav-line bg-nav px-2 text-[12px] text-nav-text focus:outline-none"
             >

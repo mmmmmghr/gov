@@ -4,16 +4,30 @@ import { DemoGovernance, setDemoRole } from './gov-demo'
 import type { Governance, Me, Role } from './gov-types'
 import { HttpGovernance } from './governance'
 import { LiteLLMGateway } from './litellm'
+import { DEFAULT_CLIENT_ID, completeLogin, isCallback, logoutUrl } from './oidc'
+import { primaryRole } from './roles'
 import type { Gateway } from './types'
 
 /**
- * service: organizational SSO session against the governance service; gateway admin calls go
- *          through its /v1/admin/gateway proxy so the backend master key never reaches the browser.
- * direct:  development only — master key held in memory for this tab, never persisted.
+ * service: OIDC (Authorization Code + PKCE) session against the governance service; gateway admin
+ *          calls go through its /v1/admin/gateway proxy so the backend master key never reaches the browser.
+ * direct:  local development only. The master key is held in memory for this tab and never persisted.
+ *          Compiled out of every build unless the dev server runs with VITE_AEGIS_DIRECT_MODE=true.
  */
 export type Connection =
-  | { mode: 'service'; serviceUrl: string; token: string; expiresAt: number | null; email?: string | null }
+  | {
+      mode: 'service'
+      serviceUrl: string
+      token: string
+      expiresAt: number | null
+      email?: string | null
+      idToken?: string | null
+      endSession?: string | null
+      clientId?: string
+    }
   | { mode: 'direct'; baseUrl: string; apiKey: string }
+
+export const directModeAvailable = import.meta.env.DEV && import.meta.env.VITE_AEGIS_DIRECT_MODE === 'true'
 
 export type Preferences = {
   /** Toman per USD; 0 shows USD. */
@@ -21,10 +35,14 @@ export type Preferences = {
   orgName: string
 }
 
+export type OidcSettings = { issuer: string; clientId: string }
+
 const SESSION_KEY = 'aegis.session'
 const SERVICE_URL_KEY = 'aegis.serviceUrl'
+const OIDC_KEY = 'aegis.oidc'
 const PREF_KEY = 'aegis.preferences'
 const LEGACY_KEY = 'aegis.connection'
+const EXPIRED = 'نشست ورود سازمانی منقضی شد. دوباره وارد شوید.'
 
 export function savedServiceUrl() {
   return localStorage.getItem(SERVICE_URL_KEY) ?? ''
@@ -33,27 +51,23 @@ export function rememberServiceUrl(url: string) {
   localStorage.setItem(SERVICE_URL_KEY, url.trim().replace(/\/+$/, ''))
 }
 
-/** Reads the SSO redirect fragment (#sso_token=…&expires_in=…) once, then cleans the URL. */
-function takeSsoRedirect(): Connection | null {
-  const hash = window.location.hash.replace(/^#/, '')
-  if (!hash.includes('sso_token=')) return null
-  const q = new URLSearchParams(hash)
-  const token = q.get('sso_token')
-  const serviceUrl = savedServiceUrl()
-  history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/overview`)
-  if (!token || !serviceUrl) return null
-  const exp = Number(q.get('expires_in'))
-  const c: Connection = { mode: 'service', serviceUrl, token, expiresAt: Number.isFinite(exp) && exp > 0 ? Date.now() + exp * 1000 : null }
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(c))
-  return c
+export function savedOidc(): OidcSettings {
+  try {
+    const raw = localStorage.getItem(OIDC_KEY)
+    if (raw) return { issuer: '', clientId: DEFAULT_CLIENT_ID, ...JSON.parse(raw) }
+  } catch {
+    /* ignore */
+  }
+  return { issuer: '', clientId: DEFAULT_CLIENT_ID }
+}
+export function rememberOidc(s: OidcSettings) {
+  localStorage.setItem(OIDC_KEY, JSON.stringify({ issuer: s.issuer.trim().replace(/\/+$/, ''), clientId: s.clientId.trim() || DEFAULT_CLIENT_ID }))
 }
 
 function loadConnection(): Connection | null {
   // Earlier versions persisted the master key; drop it.
   localStorage.removeItem(LEGACY_KEY)
   sessionStorage.removeItem(LEGACY_KEY)
-  const redirected = takeSsoRedirect()
-  if (redirected) return redirected
   try {
     const raw = sessionStorage.getItem(SESSION_KEY)
     if (!raw) return null
@@ -84,11 +98,17 @@ type Ctx = {
   connection: Connection | null
   connect: (c: Connection) => void
   disconnect: (notice?: string) => void
+  /** Ends the local session and, when supported, the identity-provider session. */
+  signOut: () => void
   sessionNotice: string | null
   me: Me | null
-  /** False until the first profile request settles. */
+  /** Why the profile could not be loaded from the governance service, if it failed. */
+  meError: string | null
+  /** False until sign-in completes and the first profile request settles. */
   meLoaded: boolean
-  role: Role
+  /** Primary console role; null means the account has no console access. */
+  role: Role | null
+  roles: Role[]
   switchDemoRole: (r: Role) => void
   prefs: Preferences
   setPrefs: (p: Preferences) => void
@@ -104,7 +124,9 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefsState] = useState<Preferences>(loadPrefs)
   const [version, setVersion] = useState(0)
   const [me, setMe] = useState<Me | null>(null)
+  const [meError, setMeError] = useState<string | null>(null)
   const [meLoaded, setMeLoaded] = useState(false)
+  const [authPending, setAuthPending] = useState(isCallback)
   const [sessionNotice, setSessionNotice] = useState<string | null>(null)
   const demoRef = useRef<DemoGateway>(new DemoGateway())
   const demoGovRef = useRef<DemoGovernance>(new DemoGovernance())
@@ -116,29 +138,75 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     setVersion((v) => v + 1)
   }, [])
 
+  const signOut = useCallback(() => {
+    const url = connection?.mode === 'service' ? logoutUrl(connection) : null
+    disconnect()
+    if (url) window.location.assign(url)
+  }, [connection, disconnect])
+
+  const connect = useCallback((c: Connection) => {
+    if (c.mode === 'direct' && !directModeAvailable) return
+    sessionStorage.removeItem(SESSION_KEY)
+    if (c.mode === 'service') {
+      rememberServiceUrl(c.serviceUrl)
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(c))
+    }
+    setSessionNotice(null)
+    setConnection(c)
+    setVersion((v) => v + 1)
+  }, [])
+
+  // Finish an identity-provider redirect before showing any page.
+  useEffect(() => {
+    if (!authPending) return
+    let cancelled = false
+    completeLogin()
+      .then((s) => {
+        if (!cancelled && s) connect({ mode: 'service', ...s })
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setSessionNotice(e.message)
+      })
+      .finally(() => {
+        if (!cancelled) setAuthPending(false)
+      })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const gateway = useMemo<Gateway>(() => {
     if (connection?.mode === 'service') return new LiteLLMGateway(`${connection.serviceUrl}/v1/admin/gateway`, connection.token)
-    if (connection?.mode === 'direct') return new LiteLLMGateway(connection.baseUrl, connection.apiKey)
+    if (directModeAvailable && connection?.mode === 'direct') return new LiteLLMGateway(connection.baseUrl, connection.apiKey)
     return demoRef.current
   }, [connection])
 
   const governance = useMemo<Governance>(
-    () =>
-      connection?.mode === 'service'
-        ? new HttpGovernance(connection.serviceUrl, connection.token, () => disconnect('نشست ورود سازمانی منقضی شد. دوباره وارد شوید.'))
-        : demoGovRef.current,
+    () => (connection?.mode === 'service' ? new HttpGovernance(connection.serviceUrl, connection.token, () => disconnect(EXPIRED)) : demoGovRef.current),
     [connection, disconnect],
   )
+
+  // A new identity must never reuse the previous profile, even briefly.
+  useEffect(() => {
+    setMe(null)
+    setMeError(null)
+    setMeLoaded(false)
+  }, [governance])
 
   useEffect(() => {
     let cancelled = false
     governance
       .me()
       .then((m) => {
-        if (!cancelled) setMe(m)
+        if (cancelled) return
+        setMe(m)
+        setMeError(null)
       })
-      .catch(() => {
-        if (!cancelled) setMe(null)
+      .catch((e: Error) => {
+        if (cancelled) return
+        setMe(null)
+        setMeError(governance.demo ? null : e.message || 'پروفایل کاربر از سرویس حکمرانی دریافت نشد.')
       })
       .finally(() => {
         if (!cancelled) setMeLoaded(true)
@@ -151,20 +219,9 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (connection?.mode !== 'service' || !connection.expiresAt) return
     const ms = connection.expiresAt - Date.now()
-    const id = setTimeout(() => disconnect('نشست ورود سازمانی منقضی شد. دوباره وارد شوید.'), Math.max(0, ms))
+    const id = setTimeout(() => disconnect(EXPIRED), Math.max(0, ms))
     return () => clearTimeout(id)
   }, [connection, disconnect])
-
-  const connect = useCallback((c: Connection) => {
-    sessionStorage.removeItem(SESSION_KEY)
-    if (c.mode === 'service') {
-      rememberServiceUrl(c.serviceUrl)
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(c))
-    }
-    setSessionNotice(null)
-    setConnection(c)
-    setVersion((v) => v + 1)
-  }, [])
 
   const switchDemoRole = useCallback((r: Role) => {
     setDemoRole(r)
@@ -177,11 +234,17 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
-  const role: Role = me?.role ?? (connection?.mode === 'direct' ? 'platform_admin' : 'auditor')
+  // Fail closed: no profile or no recognised role means no console access.
+  const roles = useMemo<Role[]>(
+    () => me?.roles ?? (directModeAvailable && connection?.mode === 'direct' ? ['platform_admin'] : []),
+    [me, connection],
+  )
+  const role = primaryRole(roles)
+  const loaded = meLoaded && !authPending
 
   const value = useMemo(
-    () => ({ gateway, governance, connection, connect, disconnect, sessionNotice, me, meLoaded, role, switchDemoRole, prefs, setPrefs, version, refresh }),
-    [gateway, governance, connection, connect, disconnect, sessionNotice, me, meLoaded, role, switchDemoRole, prefs, setPrefs, version, refresh],
+    () => ({ gateway, governance, connection, connect, disconnect, signOut, sessionNotice, me, meError, meLoaded: loaded, role, roles, switchDemoRole, prefs, setPrefs, version, refresh }),
+    [gateway, governance, connection, connect, disconnect, signOut, sessionNotice, me, meError, loaded, role, roles, switchDemoRole, prefs, setPrefs, version, refresh],
   )
   return <GatewayContext.Provider value={value}>{children}</GatewayContext.Provider>
 }

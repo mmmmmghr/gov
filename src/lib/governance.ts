@@ -32,6 +32,7 @@ import type {
   SyncStatus,
 } from './gov-types'
 import { GatewayError } from './litellm'
+import { consoleRoles, primaryRole } from './roles'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -143,8 +144,22 @@ export class HttpGovernance implements Governance {
     }
   }
 
-  me() {
-    return this.json<Me>('/v1/me')
+  /** Maps the service profile (`roles[]`, `displayName`, `teamId`) onto the console's Me contract. */
+  async me(): Promise<Me> {
+    const raw = await this.json('/v1/me')
+    const roles = consoleRoles(raw?.roles ?? raw?.role)
+    const teamIds: string[] = Array.isArray(raw?.teamIds) ? raw.teamIds : raw?.teamId ? [raw.teamId] : []
+    return {
+      id: String(raw?.id ?? ''),
+      name: raw?.displayName ?? raw?.name ?? raw?.username ?? raw?.email ?? '—',
+      email: raw?.email ?? '',
+      role: primaryRole(roles),
+      roles,
+      levelId: raw?.levelId ?? raw?.level?.id ?? null,
+      teamIds,
+      // The service scopes manager data server-side; this only narrows what the console lists.
+      managedTeamIds: Array.isArray(raw?.managedTeamIds) ? raw.managedTeamIds : roles.includes('manager') ? teamIds : [],
+    }
   }
   async teams() {
     return this.items<{ id: string; name: string }>(await this.json('/v1/teams'))
@@ -254,10 +269,4 @@ export class HttpGovernance implements Governance {
   async runSync() {
     await this.send('POST', '/v1/identity/sync', {})
   }
-}
-
-/** Builds the SSO start URL; the service redirects back with #sso_token=…&expires_in=…. */
-export function ssoStartUrl(serviceUrl: string) {
-  const back = `${window.location.origin}${window.location.pathname}`
-  return `${serviceUrl.replace(/\/+$/, '')}/v1/auth/sso/start?redirect_uri=${encodeURIComponent(back)}`
 }

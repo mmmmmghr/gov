@@ -10,6 +10,32 @@ export const roleLabels: Record<Role, string> = {
 }
 export const allRoles = Object.keys(roleLabels) as Role[]
 
+/**
+ * Governance-service roles (Keycloak realm roles, returned as `roles[]` by /v1/me) mapped to
+ * console roles. `member` and unknown roles grant no console access. `owner` is demo-only.
+ */
+const serviceRoleMap: Record<string, Role> = {
+  platform_admin: 'platform_admin',
+  policy_admin: 'risk_officer',
+  finance: 'finance',
+  manager: 'manager',
+  auditor: 'auditor',
+}
+
+export function consoleRoles(serviceRoles: unknown): Role[] {
+  const list = Array.isArray(serviceRoles) ? serviceRoles : typeof serviceRoles === 'string' ? [serviceRoles] : []
+  return allRoles.filter((r) => list.some((s) => serviceRoleMap[String(s)] === r))
+}
+
+/** Highest-ranked role, used for labels and data scoping. */
+export function primaryRole(roles: Role[]): Role | null {
+  return allRoles.find((r) => roles.includes(r)) ?? null
+}
+
+export function hasAnyRole(roles: Role[], allowed: Role[]) {
+  return roles.some((r) => allowed.includes(r))
+}
+
 const ALL = allRoles
 /** Roles allowed through the gateway admin proxy (/v1/admin/gateway/*). */
 export const gatewayRoles: Role[] = ['owner', 'platform_admin']
@@ -64,9 +90,9 @@ export const navGroups: { label: string; pages: PageDef[] }[] = [
 export const pages = navGroups.flatMap((g) => g.pages)
 export type PageId = string
 
-export function canView(page: string, role: Role) {
-  return pages.find((p) => p.id === page)?.view.includes(role) ?? false
+export function canView(page: string, roles: Role[]) {
+  return hasAnyRole(roles, pages.find((p) => p.id === page)?.view ?? [])
 }
-export function canWrite(page: string, role: Role) {
-  return pages.find((p) => p.id === page)?.write.includes(role) ?? false
+export function canWrite(page: string, roles: Role[]) {
+  return hasAnyRole(roles, pages.find((p) => p.id === page)?.write ?? [])
 }

@@ -4,7 +4,7 @@ import { SeverityBadge } from '@/components/gov'
 import { n, relativeTime } from '@/lib/format'
 import { useAction, useGateway, useGovData, useWritable } from '@/lib/gateway'
 import type { Policy, Project, Sensitivity } from '@/lib/gov-types'
-import { gatewayRoles } from '@/lib/roles'
+import { gatewayRoles, hasAnyRole } from '@/lib/roles'
 import Guardrails from './policies/Guardrails'
 import { PolicyEditor, SimulationPanel, VersionHistory, actionLabel, conditionText, emptyDraft, scopeText, statusLabel, statusTone, useScopeOptions } from './policies/PolicyParts'
 
@@ -184,12 +184,12 @@ function Projects() {
 }
 
 export default function Policies() {
-  const { role } = useGateway()
+  const { roles } = useGateway()
   const [tab, setTab] = useState<Tab>('policies')
   const tabs: { id: Tab; label: string }[] = [
     { id: 'policies', label: 'سیاست‌ها' },
     { id: 'projects', label: 'پروژه‌ها و موضوعات محرمانه' },
-    ...(gatewayRoles.includes(role) ? [{ id: 'guardrails' as Tab, label: 'گاردریل‌های فنی' }] : []),
+    ...(hasAnyRole(roles, gatewayRoles) ? [{ id: 'guardrails' as Tab, label: 'گاردریل‌های فنی' }] : []),
   ]
   return (
     <>

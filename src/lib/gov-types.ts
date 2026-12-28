@@ -6,7 +6,10 @@ export type Me = {
   id: string
   name: string
   email: string
-  role: Role
+  /** Primary console role (for labels and scoping); null when the account has no console role. */
+  role: Role | null
+  /** Every console role the account holds; permissions are the union. */
+  roles: Role[]
   levelId: string | null
   teamIds: string[]
   /** Teams this person manages (middle managers see only these). */

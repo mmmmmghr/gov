@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, Field, PageHeader, Tabs } from '@/components/ui'
 import { dateTime } from '@/lib/format'
-import { HttpGovernance, ssoStartUrl } from '@/lib/governance'
+import { HttpGovernance } from '@/lib/governance'
 import { LiteLLMGateway } from '@/lib/litellm'
-import { rememberServiceUrl, savedServiceUrl, useGateway, useGatewayData } from '@/lib/gateway'
-import { gatewayRoles, roleLabels } from '@/lib/roles'
+import { directModeAvailable, rememberOidc, rememberServiceUrl, savedOidc, savedServiceUrl, useGateway, useGatewayData } from '@/lib/gateway'
+import { DEFAULT_CLIENT_ID, beginLogin, redirectUri } from '@/lib/oidc'
+import { gatewayRoles, hasAnyRole, roleLabels } from '@/lib/roles'
 
 function SystemStatus() {
   const health = useGatewayData((g) => g.systemHealth(), [], 60000)
@@ -38,9 +39,11 @@ function SystemStatus() {
 }
 
 export default function Settings() {
-  const { connection, connect, disconnect, prefs, setPrefs, me, role } = useGateway()
-  const [mode, setMode] = useState<'service' | 'direct'>(connection?.mode === 'direct' ? 'direct' : 'service')
+  const { connection, connect, disconnect, signOut, prefs, setPrefs, me, role, roles } = useGateway()
+  const [mode, setMode] = useState<'service' | 'direct'>(directModeAvailable && connection?.mode === 'direct' ? 'direct' : 'service')
   const [serviceUrl, setServiceUrl] = useState(connection?.mode === 'service' ? connection.serviceUrl : savedServiceUrl())
+  const [issuer, setIssuer] = useState(() => savedOidc().issuer)
+  const [clientId, setClientId] = useState(() => savedOidc().clientId)
   const [token, setToken] = useState('')
   const [baseUrl, setBaseUrl] = useState(connection?.mode === 'direct' ? connection.baseUrl : '')
   const [apiKey, setApiKey] = useState('')
@@ -52,10 +55,19 @@ export default function Settings() {
 
   const validUrl = (u: string) => /^https?:\/\//.test(u.trim())
 
-  function startSso() {
+  async function startSso() {
     if (!validUrl(serviceUrl)) return setResult({ ok: false, text: 'آدرس سرویس حکمرانی باید با http:// یا https:// شروع شود.' })
+    if (!validUrl(issuer)) return setResult({ ok: false, text: 'آدرس صادرکنندهٔ هویت (Issuer) باید با http:// یا https:// شروع شود.' })
     rememberServiceUrl(serviceUrl)
-    window.location.assign(ssoStartUrl(serviceUrl.trim()))
+    rememberOidc({ issuer, clientId })
+    setTesting(true)
+    setResult(null)
+    try {
+      await beginLogin({ issuer, clientId: clientId.trim() || DEFAULT_CLIENT_ID, serviceUrl })
+    } catch (err) {
+      setResult({ ok: false, text: (err as Error).message })
+      setTesting(false)
+    }
   }
 
   async function useToken(e: React.FormEvent) {
@@ -67,6 +79,7 @@ export default function Settings() {
     try {
       const url = serviceUrl.trim().replace(/\/+$/, '')
       const who = await new HttpGovernance(url, token.trim(), () => undefined).me()
+      if (!who.role) return setResult({ ok: false, text: 'توکن معتبر است، اما این حساب نقشی در کنسول حکمرانی ندارد.' })
       connect({ mode: 'service', serviceUrl: url, token: token.trim(), expiresAt: null, email: who.email })
       setToken('')
       setResult({ ok: true, text: `وارد شدید: ${who.name} · ${roleLabels[who.role]}` })
@@ -106,7 +119,7 @@ export default function Settings() {
           <span className={`size-2.5 rounded-full ${connection?.mode === 'service' ? 'bg-teal' : connection ? 'bg-[#f08c6c]' : 'bg-[#e7b14a]'}`} aria-hidden />
           {connection?.mode === 'service' ? (
             <span>
-              متصل به بک‌اند با ورود سازمانی · <b>{me?.name ?? '…'}</b> ({roleLabels[role]})
+              متصل به بک‌اند با ورود سازمانی · <b>{me?.name ?? '…'}</b> ({role ? roles.map((r) => roleLabels[r]).join('، ') : 'بدون نقش در کنسول'})
               {connection.expiresAt && <span className="text-muted"> · اعتبار نشست تا {dateTime(new Date(connection.expiresAt).toISOString())}</span>}
             </span>
           ) : connection?.mode === 'direct' ? (
@@ -116,28 +129,32 @@ export default function Settings() {
           )}
         </div>
 
-        <Tabs<'service' | 'direct'>
-          label="روش اتصال"
-          value={mode}
-          onChange={(m) => { setMode(m); setResult(null) }}
-          tabs={[
-            { id: 'service', label: 'ورود سازمانی (توصیه‌شده)' },
-            { id: 'direct', label: 'حالت توسعه' },
-          ]}
-        />
+        {directModeAvailable && (
+          <Tabs<'service' | 'direct'>
+            label="روش اتصال"
+            value={mode}
+            onChange={(m) => { setMode(m); setResult(null) }}
+            tabs={[
+              { id: 'service', label: 'ورود سازمانی' },
+              { id: 'direct', label: 'حالت توسعهٔ محلی' },
+            ]}
+          />
+        )}
 
-        {mode === 'service' ? (
+        {mode === 'service' || !directModeAvailable ? (
           <div className="grid max-w-[640px] gap-4">
-            <p className="text-[13px] text-muted">کنسول با حساب سازمانی شما (SSO) به سرویس حکمرانی وصل می‌شود. کلیدهای اصلی بک‌اند فقط در سمت سرور نگهداری می‌شوند و هرگز به مرورگر نمی‌رسند؛ مدیریت درگاه هم از همین سرویس و بر اساس نقش شما انجام می‌شود.</p>
+            <p className="text-[13px] text-muted">کنسول با حساب سازمانی شما (OIDC با PKCE) وارد می‌شود و با توکن همان ورود به سرویس حکمرانی وصل می‌شود. کلیدهای اصلی بک‌اند فقط در سمت سرور نگهداری می‌شوند و هرگز به مرورگر نمی‌رسند؛ مدیریت درگاه هم از همین سرویس و بر اساس نقش شما انجام می‌شود.</p>
             <Field label="آدرس سرویس حکمرانی" dir="ltr" placeholder="https://governance.example.ir" value={serviceUrl} onChange={(e) => setServiceUrl(e.target.value)} autoComplete="url" />
+            <Field label="صادرکنندهٔ هویت (Issuer)" dir="ltr" placeholder="https://sso.example.ir/realms/governance" value={issuer} onChange={(e) => setIssuer(e.target.value)} autoComplete="url" hint="همان مقدار OIDC_ISSUER در سرویس حکمرانی." />
+            <Field label="شناسهٔ کلاینت کنسول (Client ID)" dir="ltr" value={clientId} onChange={(e) => setClientId(e.target.value)} hint={`کلاینت عمومی با PKCE. آدرس بازگشت این کنسول که باید در ارائه‌دهندهٔ هویت ثبت شده باشد: ${redirectUri()}`} />
             <div className="flex flex-wrap gap-2">
-              <Button onClick={startSso}>{connection?.mode === 'service' ? 'ورود دوباره با حساب سازمانی' : 'ورود با حساب سازمانی'}</Button>
-              {connection && <Button variant="danger" onClick={() => { disconnect(); setResult(null) }}>خروج و قطع اتصال</Button>}
+              <Button onClick={() => void startSso()} disabled={testing}>{testing ? 'در حال انتقال…' : connection?.mode === 'service' ? 'ورود دوباره با حساب سازمانی' : 'ورود با حساب سازمانی'}</Button>
+              {connection && <Button variant="danger" onClick={() => { setResult(null); signOut() }}>خروج و قطع اتصال</Button>}
             </div>
             <details className="rounded-[10px] border border-line p-4 text-[13px]">
-              <summary className="cursor-pointer font-fa-bold font-bold text-muted">ورود با توکن نشست (برای یکپارچه‌سازی و آزمون)</summary>
+              <summary className="cursor-pointer font-fa-bold font-bold text-muted">ورود با توکن دسترسی (برای یکپارچه‌سازی و آزمون)</summary>
               <form onSubmit={useToken} className="mt-4 grid gap-3">
-                <Field label="توکن نشست" type="password" dir="ltr" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} hint="توکن کوتاه‌مدتی که سرویس حکمرانی پس از ورود سازمانی صادر می‌کند. فقط تا بستن این زبانه نگهداری می‌شود." />
+                <Field label="توکن دسترسی OIDC" type="password" dir="ltr" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} hint="توکن دسترسی کوتاه‌مدتی که ارائه‌دهندهٔ هویت سازمان صادر کرده است (نه کلید اصلی بک‌اند). فقط تا بستن این زبانه نگهداری می‌شود." />
                 <div><Button type="submit" variant="secondary" disabled={testing}>{testing ? 'در حال بررسی…' : 'بررسی و ورود'}</Button></div>
               </form>
             </details>
@@ -164,7 +181,7 @@ export default function Settings() {
         {result && <Alert tone={result.ok ? 'ok' : 'danger'}>{result.text}</Alert>}
       </Card>
 
-      {gatewayRoles.includes(role) && <SystemStatus />}
+      {hasAnyRole(roles, gatewayRoles) && <SystemStatus />}
 
       <Card title="تنظیمات پیش‌فرض سازمان">
         <form
