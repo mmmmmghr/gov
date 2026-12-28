@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# vite.config.ts binds the server to 0.0.0.0 on $PORT (strictPort); exec makes it the supervised process.
+exec pnpm run dev
