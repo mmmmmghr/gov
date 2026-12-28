@@ -51,7 +51,7 @@ function Banners({ route }: { route: string }) {
   return (
     <>
       {sessionNotice && <div role="alert" className="rounded-[12px] bg-[#fbeaec] px-4 py-3 text-[13px] text-danger">{sessionNotice}</div>}
-      {connection?.mode === 'service' && meError && (
+      {connection && meError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[#fbeaec] px-4 py-3 text-[13px] text-danger">
           <span>سرویس حکمرانی پاسخ نداد: {meError} تا برقراری دوباره، هیچ داده‌ای نمایش داده نمی‌شود و کنسول به داده‌های نمایشی برنمی‌گردد.</span>
           <a href="#/settings" className="font-fa-bold font-bold underline-offset-4 hover:underline">تنظیمات اتصال</a>
@@ -63,12 +63,6 @@ function Banners({ route }: { route: string }) {
           <a href="#/settings" className="font-fa-bold font-bold text-teal underline-offset-4 hover:underline">
             اتصال به بک‌اند
           </a>
-        </div>
-      )}
-      {connection?.mode === 'direct' && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#f3c9bd] bg-[#fdf0ec] px-4 py-3 text-[13px] text-[#8a2f14]">
-          <span>حالت توسعه: کلید اصلی بک‌اند مستقیم از این مرورگر ارسال می‌شود. فقط در محیط آزمایشی استفاده کنید. بخش‌های حکمرانی در این حالت نمایشی هستند.</span>
-          <a href="#/settings" className="font-fa-bold font-bold underline-offset-4 hover:underline">ورود سازمانی</a>
         </div>
       )}
       {role && canView(route, roles) && !canWrite(route, roles) && route !== 'overview' && (

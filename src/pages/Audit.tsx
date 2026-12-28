@@ -17,12 +17,15 @@ function EventDetail({ ev }: { ev: GovEvent }) {
   const action = useAction()
   const [reason, setReason] = useState('')
   const [revealed, setRevealed] = useState<Revealed | null>(null)
+  const [stage, setStage] = useState<'idle' | 'pending_second' | 'second_recorded'>('idle')
 
-  async function reveal(e: React.FormEvent) {
-    e.preventDefault()
+  async function reveal(e?: React.FormEvent) {
+    e?.preventDefault()
     if (reason.trim().length < 10) return action.setError('دلیل مشاهده را دقیق‌تر بنویسید (دست‌کم ۱۰ نویسه).')
     const r = await action.run(() => governance.reveal(ev.id, reason.trim()))
-    if (r.ok) setRevealed(r.value)
+    if (!r.ok) return
+    if (r.value.status === 'revealed') setRevealed({ prompt: r.value.prompt, response: r.value.response })
+    else setStage(r.value.status)
   }
 
   return (
@@ -59,11 +62,25 @@ function EventDetail({ ev }: { ev: GovEvent }) {
             {revealed.response && <p className="whitespace-pre-wrap rounded-[10px] border border-line p-3 text-[13px] leading-7" dir="auto">{revealed.response}</p>}
             <Alert tone="info">این مشاهده با نام شما و دلیل ذکرشده در «تغییرات مدیران» ثبت شد.</Alert>
           </>
+        ) : stage === 'pending_second' ? (
+          <div className="flex flex-col gap-3" role="status">
+            <Badge tone="warn">مرحلهٔ ۱ از ۲ · در انتظار تأیید نفر دوم</Badge>
+            <p className="text-[13px] leading-7 text-muted">
+              درخواست مشاهده با دلیل شما ثبت شد. محتوا فقط وقتی نمایش داده می‌شود که فرد مجاز دیگری همین رویداد را باز کند و مشاهده را تأیید کند. پس از تأیید، با «بررسی دوباره» محتوا یک بار برای شما نمایش داده می‌شود.
+            </p>
+            {action.error && <Alert>{action.error}</Alert>}
+            <div><Button variant="secondary" onClick={() => void reveal()} disabled={action.busy}>{action.busy ? 'در حال بررسی…' : 'بررسی دوباره'}</Button></div>
+          </div>
+        ) : stage === 'second_recorded' ? (
+          <div className="flex flex-col gap-3" role="status">
+            <Badge tone="ok">مرحلهٔ ۲ از ۲ · تأیید دوم ثبت شد</Badge>
+            <p className="text-[13px] leading-7 text-muted">تأیید شما با نام و دلیل ثبت شد. محتوا به شما نمایش داده نمی‌شود؛ فقط درخواست‌کنندهٔ اول آن را یک بار می‌بیند.</p>
+          </div>
         ) : writable ? (
           <form onSubmit={reveal} className="flex flex-col gap-3">
-            <TextArea label="دلیل مشاهده (الزامی)" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder="مثلاً: بررسی شکایت شماره ۱۲۴ واحد حقوقی" hint="محتوا به‌صورت پیش‌فرض پنهان است. مشاهده با نام شما، زمان و این دلیل ثبت و برای حسابرسان قابل پیگیری است." />
+            <TextArea label="دلیل مشاهده (الزامی)" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder="مثلاً: بررسی شکایت شماره ۱۲۴ واحد حقوقی" hint="محتوا به‌صورت پیش‌فرض پنهان است و مشاهده دونفره است: درخواست شما باید توسط فرد مجاز دیگری تأیید شود. نام، زمان و دلیل هر دو نفر ثبت و برای حسابرسان قابل پیگیری است." />
             {action.error && <Alert>{action.error}</Alert>}
-            <div><Button type="submit" variant="secondary" disabled={action.busy}>{action.busy ? 'در حال دریافت…' : 'ثبت دلیل و نمایش محتوا'}</Button></div>
+            <div><Button type="submit" variant="secondary" disabled={action.busy}>{action.busy ? 'در حال ثبت…' : 'ثبت دلیل و درخواست مشاهده'}</Button></div>
           </form>
         ) : (
           <p className="text-[13px] text-muted">نقش شما اجازه مشاهده محتوای پرامپت را ندارد.</p>

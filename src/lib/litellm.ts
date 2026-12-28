@@ -46,6 +46,8 @@ export class GatewayError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Machine-readable `error.code` from the governance service, when present. */
+    readonly code?: string,
   ) {
     super(message)
   }

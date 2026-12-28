@@ -27,12 +27,12 @@ import type {
   Policy,
   PolicyDraft,
   Rates,
-  Revealed,
+  RevealResult,
   Simulation,
   SyncStatus,
 } from './gov-types'
 import { GatewayError } from './litellm'
-import { consoleRoles, primaryRole } from './roles'
+import { consoleRoles, toConsoleRole } from './roles'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -114,7 +114,7 @@ export class HttpGovernance implements Governance {
         /* plain text */
       }
       if (res.status === 401) this.onUnauthorized()
-      throw new GatewayError(message(body, res.status), res.status)
+      throw new GatewayError(message(body, res.status), res.status, typeof body?.error?.code === 'string' ? body.error.code : undefined)
     }
     return res
   }
@@ -144,21 +144,24 @@ export class HttpGovernance implements Governance {
     }
   }
 
-  /** Maps the service profile (`roles[]`, `displayName`, `teamId`) onto the console's Me contract. */
+  /**
+   * The service declares the console role (`role`); the console does not derive it. `roles[]`
+   * only widens permissions with other roles the same account holds. No declared role means no access.
+   */
   async me(): Promise<Me> {
     const raw = await this.json('/v1/me')
-    const roles = consoleRoles(raw?.roles ?? raw?.role)
+    const role = toConsoleRole(raw?.role)
+    const roles = role ? [...new Set([role, ...consoleRoles(raw?.roles)])] : []
     const teamIds: string[] = Array.isArray(raw?.teamIds) ? raw.teamIds : raw?.teamId ? [raw.teamId] : []
     return {
       id: String(raw?.id ?? ''),
-      name: raw?.displayName ?? raw?.name ?? raw?.username ?? raw?.email ?? '—',
+      name: raw?.name ?? raw?.displayName ?? raw?.email ?? '—',
       email: raw?.email ?? '',
-      role: primaryRole(roles),
+      role,
       roles,
       levelId: raw?.levelId ?? raw?.level?.id ?? null,
       teamIds,
-      // The service scopes manager data server-side; this only narrows what the console lists.
-      managedTeamIds: Array.isArray(raw?.managedTeamIds) ? raw.managedTeamIds : roles.includes('manager') ? teamIds : [],
+      managedTeamIds: Array.isArray(raw?.managedTeamIds) ? raw.managedTeamIds : [],
     }
   }
   async teams() {
@@ -217,8 +220,16 @@ export class HttpGovernance implements Governance {
     if (f.maxScore !== undefined) q.set('maxScore', String(f.maxScore))
     return this.items<GovEvent>(await this.json(`/v1/events?${q}`))
   }
-  reveal(id: string, reason: string) {
-    return this.send<Revealed>('POST', `/v1/events/${encodeURIComponent(id)}/reveal`, { reason })
+  async reveal(id: string, reason: string): Promise<RevealResult> {
+    try {
+      const res = await this.fetch(`/v1/events/${encodeURIComponent(id)}/reveal`, { method: 'POST', body: JSON.stringify({ reason }) })
+      if (res.status === 202) return { status: 'second_recorded' }
+      const body = await res.json()
+      return { status: 'revealed', prompt: String(body?.prompt ?? ''), response: body?.response ?? null }
+    } catch (e) {
+      if (e instanceof GatewayError && e.status === 409 && e.code === 'second_approval_required') return { status: 'pending_second' }
+      throw e
+    }
   }
   async adminChanges(days: number) {
     return this.items<AdminChange>(await this.json(`/v1/audit/admin-changes?days=${days}`))
@@ -268,5 +279,27 @@ export class HttpGovernance implements Governance {
   }
   async runSync() {
     await this.send('POST', '/v1/identity/sync', {})
+  }
+}
+
+/** Exact console address the service redirects back to; its origin must be in SSO_REDIRECT_ORIGINS. */
+export function consoleRedirectUri() {
+  return `${window.location.origin}${window.location.pathname}`
+}
+
+/**
+ * Server-side sign-in: the service runs OIDC + PKCE with the identity provider and returns an opaque,
+ * revocable session to `#sso_token=…&expires_in=…` (or `#sso_error=…`).
+ */
+export function ssoStartUrl(serviceUrl: string) {
+  return `${serviceUrl.trim().replace(/\/+$/, '')}/v1/auth/sso/start?redirect_uri=${encodeURIComponent(consoleRedirectUri())}`
+}
+
+/** Revokes the service session. Failures are ignored: the local session is cleared regardless. */
+export async function serviceLogout(serviceUrl: string, token: string) {
+  try {
+    await fetch(`${serviceUrl.trim().replace(/\/+$/, '')}/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  } catch {
+    /* network failure: the session still expires server-side */
   }
 }

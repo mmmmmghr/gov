@@ -11,15 +11,21 @@ export const roleLabels: Record<Role, string> = {
 export const allRoles = Object.keys(roleLabels) as Role[]
 
 /**
- * Governance-service roles (Keycloak realm roles, returned as `roles[]` by /v1/me) mapped to
- * console roles. `member` and unknown roles grant no console access. `owner` is demo-only.
+ * Service role names (contract v1) mapped to console roles. `policy_admin` is the legacy name of
+ * `risk_officer`. `member` and unknown roles grant no console access.
  */
 const serviceRoleMap: Record<string, Role> = {
+  owner: 'owner',
   platform_admin: 'platform_admin',
+  risk_officer: 'risk_officer',
   policy_admin: 'risk_officer',
   finance: 'finance',
   manager: 'manager',
   auditor: 'auditor',
+}
+
+export function toConsoleRole(value: unknown): Role | null {
+  return typeof value === 'string' ? (serviceRoleMap[value] ?? null) : null
 }
 
 export function consoleRoles(serviceRoles: unknown): Role[] {
@@ -37,8 +43,8 @@ export function hasAnyRole(roles: Role[], allowed: Role[]) {
 }
 
 const ALL = allRoles
-/** Roles allowed through the gateway admin proxy (/v1/admin/gateway/*). */
-export const gatewayRoles: Role[] = ['owner', 'platform_admin']
+/** Roles the service lets through the gateway admin proxy (/v1/admin/gateway/*): platform_admin only. */
+export const gatewayRoles: Role[] = ['platform_admin']
 
 type PageDef = { id: string; label: string; view: Role[]; write: Role[] }
 

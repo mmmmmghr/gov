@@ -4,7 +4,7 @@ import { allRoles, canView, navGroups, roleLabels } from '@/lib/roles'
 
 export default function Sidebar({ current, open, onNavigate }: { current: string; open: boolean; onNavigate: () => void }) {
   const { connection, prefs, me, role, roles, governance, switchDemoRole } = useGateway()
-  const status = connection?.mode === 'service' ? 'متصل به بک‌اند' : connection?.mode === 'direct' ? 'حالت توسعه' : 'حالت نمایشی'
+  const status = connection ? 'متصل به بک‌اند' : 'حالت نمایشی'
   return (
     <nav
       aria-label="ناوبری اصلی"
@@ -70,7 +70,7 @@ export default function Sidebar({ current, open, onNavigate }: { current: string
           </label>
         )}
         <div className="flex items-center gap-2 border-t border-nav-line pt-2">
-          <span className={`size-2 shrink-0 rounded-full ${connection?.mode === 'service' ? 'bg-[#4fd1b5]' : connection?.mode === 'direct' ? 'bg-[#f08c6c]' : 'bg-[#e7b14a]'}`} aria-hidden />
+          <span className={`size-2 shrink-0 rounded-full ${connection ? 'bg-[#4fd1b5]' : 'bg-[#e7b14a]'}`} aria-hidden />
           {status}
         </div>
       </div>

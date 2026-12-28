@@ -214,7 +214,7 @@ function PassThroughs() {
     if (r.ok) setOpen(false)
   }
 
-  const base = connection?.mode === 'direct' ? connection.baseUrl.replace(/\/+$/, '') : '‹آدرس درگاه›'
+  const base = '‹آدرس درگاه›'
 
   return (
     <>

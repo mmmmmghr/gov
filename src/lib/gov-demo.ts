@@ -25,6 +25,7 @@ import type {
   PolicyDraft,
   Project,
   Rates,
+  RevealResult,
   Reason,
   Recipe,
   Role,
@@ -62,6 +63,8 @@ const roleNames: Record<Role, string> = {
   auditor: 'بهرام فاضلی',
 }
 
+/** Events with a pending two-person reveal request (demo). */
+const revealRequests = new Set<string>()
 let demoRole: Role = (localStorage.getItem('aegis.demoRole') as Role) || 'owner'
 export function setDemoRole(r: Role) {
   demoRole = r
@@ -559,11 +562,18 @@ export class DemoGovernance implements Governance {
         (f.maxScore === undefined || e.score <= f.maxScore),
     )
   }
-  async reveal(id: string, reason: string) {
+  /** Demo of the two-person rule: the first request waits; the next request stands in for the second approver. */
+  async reveal(id: string, reason: string): Promise<RevealResult> {
     await wait(300)
     const i = events.findIndex((e) => e.id === id)
+    if (!revealRequests.has(id)) {
+      revealRequests.add(id)
+      adminChanges.unshift({ id: uid('ch'), at: new Date().toISOString(), actor: roleNames[demoRole], role: demoRole, action: 'درخواست مشاهدهٔ محتوای پرامپت', target: id, detail: `دلیل: ${reason}` })
+      return { status: 'pending_second' }
+    }
+    revealRequests.delete(id)
     adminChanges.unshift({ id: uid('ch'), at: new Date().toISOString(), actor: roleNames[demoRole], role: demoRole, action: 'مشاهده محتوای پرامپت', target: id, detail: `دلیل: ${reason}` })
-    return { prompt: samplePrompts[Math.max(0, i) % samplePrompts.length], response: events[i]?.decision === 'block' ? null : 'پاسخ مدل در این نسخه نمایشی خلاصه شده است.' }
+    return { status: 'revealed', prompt: samplePrompts[Math.max(0, i) % samplePrompts.length], response: events[i]?.decision === 'block' ? null : 'پاسخ مدل در این نسخه نمایشی خلاصه شده است.' }
   }
   async adminChanges(days: number) {
     await wait()
