@@ -91,9 +91,9 @@ export default function Settings() {
   async function leave() {
     setBusy(true)
     setResult(null)
+    // The outcome is shown as an app-level notice, because this page reloads after sign-out.
     await signOut()
     setBusy(false)
-    setResult({ ok: true, text: 'از حساب خارج شدید و نشست در سرویس حکمرانی باطل شد.' })
   }
 
   return (
@@ -120,7 +120,7 @@ export default function Settings() {
           <Field label="آدرس سرویس حکمرانی" dir="ltr" placeholder="https://governance.example.ir" value={serviceUrl} onChange={(e) => setServiceUrl(e.target.value)} autoComplete="url" hint={`مبدأ این کنسول (${new URL(consoleRedirectUri()).origin}) باید در SSO_REDIRECT_ORIGINS سرویس ثبت شده باشد.`} />
           <div className="flex flex-wrap gap-2">
             <Button onClick={startSso} disabled={busy}>{connection ? 'ورود دوباره با حساب سازمانی' : 'ورود با حساب سازمانی'}</Button>
-            {connection && <Button variant="danger" onClick={() => void leave()} disabled={busy}>{busy ? 'در حال خروج…' : 'خروج و ابطال نشست'}</Button>}
+            {connection && <Button variant="danger" onClick={() => void leave()} disabled={busy}>{busy ? 'در حال خروج و درخواست ابطال…' : 'خروج و درخواست ابطال نشست'}</Button>}
           </div>
           <details className="rounded-[10px] border border-line p-4 text-[13px]">
             <summary className="cursor-pointer font-fa-bold font-bold text-muted">ورود با توکن نشست (برای یکپارچه‌سازی و آزمون)</summary>

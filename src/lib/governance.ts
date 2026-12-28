@@ -295,11 +295,32 @@ export function ssoStartUrl(serviceUrl: string) {
   return `${serviceUrl.trim().replace(/\/+$/, '')}/v1/auth/sso/start?redirect_uri=${encodeURIComponent(consoleRedirectUri())}`
 }
 
-/** Revokes the service session. Failures are ignored: the local session is cleared regardless. */
-export async function serviceLogout(serviceUrl: string, token: string) {
+/**
+ * Outcome of `POST /v1/auth/logout`. `revoked` is true only when the service confirms with
+ * 2xx `{ ok: true }`; anything else (network failure, timeout, 401, other status or body) is unconfirmed.
+ * This says nothing about the identity-provider session, which the service does not end.
+ */
+export type LogoutOutcome = { revoked: true } | { revoked: false; reason: string }
+
+const LOGOUT_TIMEOUT_MS = 8000
+
+export async function serviceLogout(serviceUrl: string, token: string): Promise<LogoutOutcome> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), LOGOUT_TIMEOUT_MS)
   try {
-    await fetch(`${serviceUrl.trim().replace(/\/+$/, '')}/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+    const res = await fetch(`${serviceUrl.trim().replace(/\/+$/, '')}/v1/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: ctrl.signal,
+    })
+    const body = (await res.json().catch(() => null)) as { ok?: unknown } | null
+    if (res.ok && body?.ok === true) return { revoked: true }
+    if (res.status === 401) return { revoked: false, reason: 'سرویس این نشست را نپذیرفت؛ شاید پیش‌تر منقضی یا باطل شده باشد، اما ابطال آن تأیید نشد' }
+    if (res.ok) return { revoked: false, reason: 'پاسخ سرویس تأیید ابطال را در بر نداشت' }
+    return { revoked: false, reason: `سرویس خطای ${res.status} برگرداند` }
   } catch {
-    /* network failure: the session still expires server-side */
+    return { revoked: false, reason: ctrl.signal.aborted ? `سرویس در ${LOGOUT_TIMEOUT_MS / 1000} ثانیه پاسخ نداد` : 'ارتباط با سرویس برقرار نشد' }
+  } finally {
+    clearTimeout(timer)
   }
 }

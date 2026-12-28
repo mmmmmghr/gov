@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { DemoGateway } from './demo'
 import { DemoGovernance, setDemoRole } from './gov-demo'
 import type { Governance, Me, Role } from './gov-types'
-import { HttpGovernance, serviceLogout } from './governance'
+import { dateTime } from './format'
+import { HttpGovernance, serviceLogout, type LogoutOutcome } from './governance'
 import { LiteLLMGateway } from './litellm'
 import { gatewayRoles, hasAnyRole, primaryRole } from './roles'
 import type { Gateway } from './types'
@@ -20,12 +21,26 @@ export type Preferences = {
   orgName: string
 }
 
+/** App-level notice; survives page changes such as the reload after sign-out. */
+export type Notice = { tone: 'ok' | 'danger'; text: string }
+
 const SESSION_KEY = 'aegis.session'
 const SERVICE_URL_KEY = 'aegis.serviceUrl'
 const PREF_KEY = 'aegis.preferences'
 /** Where earlier versions kept the backend master key. */
 const LEGACY_KEY = 'aegis.connection'
-const EXPIRED = 'نشست ورود سازمانی منقضی شد. دوباره وارد شوید.'
+const EXPIRED: Notice = { tone: 'danger', text: 'نشست ورود سازمانی منقضی شد. دوباره وارد شوید.' }
+// The service ends only its own session; the organisation's identity-provider session is separate.
+const IDP_NOTE = 'ورود شما در سامانهٔ هویت سازمانی جداست و با این کار بسته نمی‌شود؛ روی دستگاه مشترک از آن سامانه هم خارج شوید.'
+
+function signOutNotice(outcome: LogoutOutcome, expiresAt: number | null): Notice {
+  if (outcome.revoked) return { tone: 'ok', text: `از کنسول خارج شدید و سرویس حکمرانی ابطال این نشست را تأیید کرد. ${IDP_NOTE}` }
+  const until = expiresAt ? `تا ${dateTime(new Date(expiresAt).toISOString())}` : 'تا زمان انقضا'
+  return {
+    tone: 'danger',
+    text: `نشست این مرورگر پاک شد، اما سرویس حکمرانی ابطال آن را تأیید نکرد (${outcome.reason}). ممکن است این نشست در سرویس ${until} معتبر بماند؛ اگر احتمال افشای آن هست، از مدیر پلتفرم بخواهید نشست‌های شما را باطل کند. ${IDP_NOTE}`,
+  }
+}
 
 export function savedServiceUrl() {
   return localStorage.getItem(SERVICE_URL_KEY) ?? ''
@@ -43,7 +58,7 @@ function ssoErrorText(code: string) {
  * Runs once at module load (StrictMode-safe): drops any master key an earlier version stored and
  * asks for its rotation, then consumes the service's sign-in redirect fragment.
  */
-function bootstrap(): string | null {
+function bootstrap(): Notice | null {
   const notices: string[] = []
   if (localStorage.getItem(LEGACY_KEY) !== null || sessionStorage.getItem(LEGACY_KEY) !== null) {
     localStorage.removeItem(LEGACY_KEY)
@@ -65,7 +80,7 @@ function bootstrap(): string | null {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(c))
     }
   }
-  return notices.length ? notices.join(' ') : null
+  return notices.length ? { tone: 'danger', text: notices.join(' ') } : null
 }
 const bootNotice = bootstrap()
 
@@ -99,10 +114,13 @@ type Ctx = {
   governance: Governance
   connection: Connection | null
   connect: (c: Connection) => void
-  disconnect: (notice?: string) => void
-  /** Revokes the service session, then clears the local one. */
-  signOut: () => Promise<void>
-  sessionNotice: string | null
+  disconnect: (notice?: Notice) => void
+  /**
+   * Always clears the local session; asks the service to revoke it and reports whether the service
+   * confirmed. Never ends, or claims to end, the identity-provider session.
+   */
+  signOut: () => Promise<LogoutOutcome | null>
+  sessionNotice: Notice | null
   me: Me | null
   /** Why the profile could not be loaded from the governance service, if it failed. */
   meError: string | null
@@ -128,11 +146,11 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [meError, setMeError] = useState<string | null>(null)
   const [meLoaded, setMeLoaded] = useState(false)
-  const [sessionNotice, setSessionNotice] = useState<string | null>(bootNotice)
+  const [sessionNotice, setSessionNotice] = useState<Notice | null>(bootNotice)
   const demoRef = useRef<DemoGateway>(new DemoGateway())
   const demoGovRef = useRef<DemoGovernance>(new DemoGovernance())
 
-  const disconnect = useCallback((notice?: string) => {
+  const disconnect = useCallback((notice?: Notice) => {
     sessionStorage.removeItem(SESSION_KEY)
     setConnection(null)
     setSessionNotice(notice ?? null)
@@ -140,8 +158,15 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
-    if (connection) await serviceLogout(connection.serviceUrl, connection.token)
-    disconnect()
+    if (!connection) {
+      disconnect()
+      return null
+    }
+    // Drop the stored token first so it is gone even if the tab closes mid-request.
+    sessionStorage.removeItem(SESSION_KEY)
+    const outcome = await serviceLogout(connection.serviceUrl, connection.token)
+    disconnect(signOutNotice(outcome, connection.expiresAt))
+    return outcome
   }, [connection, disconnect])
 
   const connect = useCallback((c: Connection) => {

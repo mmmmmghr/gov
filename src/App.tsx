@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Sidebar from '@/components/Sidebar'
-import { Card } from '@/components/ui'
+import { Alert, Card } from '@/components/ui'
 import { GatewayProvider, WritableContext, useGateway } from '@/lib/gateway'
 import { canView, canWrite, pages, roleLabels } from '@/lib/roles'
 import Overview from '@/pages/Overview'
@@ -50,7 +50,7 @@ function Banners({ route }: { route: string }) {
   const { connection, sessionNotice, role, roles, meError } = useGateway()
   return (
     <>
-      {sessionNotice && <div role="alert" className="rounded-[12px] bg-[#fbeaec] px-4 py-3 text-[13px] text-danger">{sessionNotice}</div>}
+      {sessionNotice && <Alert tone={sessionNotice.tone}>{sessionNotice.text}</Alert>}
       {connection && meError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[#fbeaec] px-4 py-3 text-[13px] text-danger">
           <span>سرویس حکمرانی پاسخ نداد: {meError} تا برقراری دوباره، هیچ داده‌ای نمایش داده نمی‌شود و کنسول به داده‌های نمایشی برنمی‌گردد.</span>
