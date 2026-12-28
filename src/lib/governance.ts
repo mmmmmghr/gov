@@ -103,7 +103,7 @@ export class HttpGovernance implements Governance {
       })
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e
-      throw new GatewayError('اتصال به بک‌اند برقرار نشد. آدرس سرویس و دسترسی شبکه را بررسی کنید.', 0)
+      throw new GatewayError('اتصال به سرویس حکمرانی برقرار نشد. آدرس سرویس و دسترسی شبکه را بررسی کنید.', 0)
     }
     if (!res.ok) {
       const text = await res.text()
@@ -296,13 +296,17 @@ export function ssoStartUrl(serviceUrl: string) {
 }
 
 /**
- * Outcome of `POST /v1/auth/logout`. `revoked` is true only when the service confirms with
- * 2xx `{ ok: true }`; anything else (network failure, timeout, 401, other status or body) is unconfirmed.
- * This says nothing about the identity-provider session, which the service does not end.
+ * Outcome of `POST /v1/auth/logout`. `revoked` is true only when the service explicitly answers
+ * 2xx `{ revoked: true }`. A bare `{ ok: true }` only acknowledges the request: the service also
+ * returns it for tokens it cannot revoke (anything that is not a `gs_` session). Network failure,
+ * timeout, 401 and other statuses are unconfirmed too. This says nothing about the
+ * identity-provider session, which the service does not end.
  */
 export type LogoutOutcome = { revoked: true } | { revoked: false; reason: string }
 
 const LOGOUT_TIMEOUT_MS = 8000
+/** Prefix of the service's own revocable console sessions (contract v1). */
+const SESSION_PREFIX = 'gs_'
 
 export async function serviceLogout(serviceUrl: string, token: string): Promise<LogoutOutcome> {
   const ctrl = new AbortController()
@@ -313,10 +317,12 @@ export async function serviceLogout(serviceUrl: string, token: string): Promise<
       headers: { Authorization: `Bearer ${token}` },
       signal: ctrl.signal,
     })
-    const body = (await res.json().catch(() => null)) as { ok?: unknown } | null
-    if (res.ok && body?.ok === true) return { revoked: true }
+    const body = (await res.json().catch(() => null)) as { ok?: unknown; revoked?: unknown } | null
+    if (res.ok && body?.revoked === true) return { revoked: true }
+    if (!token.startsWith(SESSION_PREFIX)) return { revoked: false, reason: 'توکن واردشده نشست قابل ابطال سرویس نیست و تا زمان انقضای خود معتبر می‌ماند' }
     if (res.status === 401) return { revoked: false, reason: 'سرویس این نشست را نپذیرفت؛ شاید پیش‌تر منقضی یا باطل شده باشد، اما ابطال آن تأیید نشد' }
-    if (res.ok) return { revoked: false, reason: 'پاسخ سرویس تأیید ابطال را در بر نداشت' }
+    if (res.ok && body?.revoked === false) return { revoked: false, reason: 'سرویس اعلام کرد نشستی برای ابطال نیافت' }
+    if (res.ok) return { revoked: false, reason: 'سرویس فقط دریافت درخواست خروج را اعلام کرد، نه ابطال نشست' }
     return { revoked: false, reason: `سرویس خطای ${res.status} برگرداند` }
   } catch {
     return { revoked: false, reason: ctrl.signal.aborted ? `سرویس در ${LOGOUT_TIMEOUT_MS / 1000} ثانیه پاسخ نداد` : 'ارتباط با سرویس برقرار نشد' }

@@ -13,7 +13,7 @@ function SystemStatus() {
   const rows: [string, React.ReactNode][] = h
     ? [
         ['وضعیت درگاه', ok(h.status) ? <Badge tone="ok">سالم</Badge> : <Badge tone="danger">{h.status}</Badge>],
-        ['نسخه بک‌اند', <span dir="ltr">{h.version ?? '—'}</span>],
+        ['نسخهٔ درگاه مدل‌ها', <span dir="ltr">{h.version ?? '—'}</span>],
         ['پایگاه داده', h.db ? (ok(h.db) ? <Badge tone="ok">متصل</Badge> : <Badge tone="danger">{h.db}</Badge>) : '—'],
         ['کش', h.cachePing ? (h.cachePing.ok ? <Badge tone="ok"><span dir="ltr">{h.cachePing.detail}</span></Badge> : <span className="text-[12px] text-muted">{h.cache && h.cache !== 'None' ? h.cachePing.detail : 'غیرفعال'}</span>) : '—'],
         ['ثبت و پایش (Callbacks)', h.callbacks.length ? <span dir="ltr">{h.callbacks.join(', ')}</span> : 'تنظیم نشده'],
@@ -80,7 +80,11 @@ export default function Settings() {
       if (!who.role) return setResult({ ok: false, text: 'توکن معتبر است، اما سرویس برای این حساب نقشی در کنسول اعلام نکرده است.' })
       connect({ mode: 'service', serviceUrl: url, token: token.trim(), expiresAt: null, email: who.email })
       setToken('')
-      setResult({ ok: true, text: `وارد شدید: ${who.name} · ${roleLabels[who.role]}` })
+      const revocable = token.trim().startsWith('gs_')
+      setResult({
+        ok: revocable,
+        text: `وارد شدید: ${who.name} · ${roleLabels[who.role]}${revocable ? '' : '. توجه: این توکن نشست سرویس حکمرانی (gs_…) نیست؛ خروج آن را باطل نمی‌کند و تا زمان انقضای خود معتبر می‌ماند.'}`,
+      })
     } catch (err) {
       setResult({ ok: false, text: (err as Error).message })
     } finally {
@@ -98,14 +102,14 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="تنظیمات" subtitle="اتصال به بک‌اند، ورود سازمانی و تنظیمات پیش‌فرض سازمان." />
+      <PageHeader title="تنظیمات" subtitle="اتصال به سرویس حکمرانی، ورود سازمانی و تنظیمات پیش‌فرض سازمان." />
 
-      <Card title="اتصال به بک‌اند">
+      <Card title="اتصال به سرویس حکمرانی">
         <div className="flex items-center gap-2 text-[14px]">
           <span className={`size-2.5 rounded-full ${connection ? 'bg-teal' : 'bg-[#e7b14a]'}`} aria-hidden />
           {connection ? (
             <span>
-              متصل به بک‌اند با ورود سازمانی · <b>{me?.name ?? '…'}</b> ({role ? roles.map((r) => roleLabels[r]).join('، ') : 'بدون نقش در کنسول'})
+              متصل به سرویس حکمرانی با ورود سازمانی · <b>{me?.name ?? '…'}</b> ({role ? roles.map((r) => roleLabels[r]).join('، ') : 'بدون نقش در کنسول'})
               {connection.expiresAt && <span className="text-muted"> · اعتبار نشست تا {dateTime(new Date(connection.expiresAt).toISOString())}</span>}
             </span>
           ) : (
@@ -115,7 +119,7 @@ export default function Settings() {
 
         <div className="grid max-w-[640px] gap-4">
           <p className="text-[13px] text-muted">
-            ورود سازمانی در سرویس حکمرانی انجام می‌شود و کنسول فقط یک نشست کوتاه‌مدت و قابل ابطال می‌گیرد. کلیدهای اصلی بک‌اند فقط در سمت سرور نگهداری می‌شوند و در هیچ حالتی از این مرورگر دریافت یا ارسال نمی‌شوند؛ مدیریت درگاه هم از همین سرویس و بر اساس نقش شما انجام می‌شود.
+            ورود سازمانی در سرویس حکمرانی انجام می‌شود و کنسول فقط یک نشست کوتاه‌مدت و قابل ابطال می‌گیرد. کلید اصلی درگاه مدل‌ها فقط میان سرویس حکمرانی و درگاه نگهداری می‌شود و در هیچ حالتی از این مرورگر دریافت یا ارسال نمی‌شود؛ مدیریت درگاه هم از همین سرویس و بر اساس نقش شما انجام می‌شود.
           </p>
           <Field label="آدرس سرویس حکمرانی" dir="ltr" placeholder="https://governance.example.ir" value={serviceUrl} onChange={(e) => setServiceUrl(e.target.value)} autoComplete="url" hint={`مبدأ این کنسول (${new URL(consoleRedirectUri()).origin}) باید در SSO_REDIRECT_ORIGINS سرویس ثبت شده باشد.`} />
           <div className="flex flex-wrap gap-2">
@@ -125,7 +129,7 @@ export default function Settings() {
           <details className="rounded-[10px] border border-line p-4 text-[13px]">
             <summary className="cursor-pointer font-fa-bold font-bold text-muted">ورود با توکن نشست (برای یکپارچه‌سازی و آزمون)</summary>
             <form onSubmit={useToken} className="mt-4 grid gap-3">
-              <Field label="توکن نشست" type="password" dir="ltr" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} hint="نشست کوتاه‌مدتی که سرویس حکمرانی پس از ورود سازمانی صادر می‌کند (نه کلید بک‌اند). فقط تا بستن این زبانه نگهداری می‌شود." />
+              <Field label="توکن نشست" type="password" dir="ltr" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} hint="نشست کوتاه‌مدتی که سرویس حکمرانی پس از ورود سازمانی صادر می‌کند (نه کلید درگاه مدل‌ها). فقط تا بستن این زبانه نگهداری می‌شود." />
               <div><Button type="submit" variant="secondary" disabled={busy}>{busy ? 'در حال بررسی…' : 'بررسی و ورود'}</Button></div>
             </form>
           </details>

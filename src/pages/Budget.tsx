@@ -68,7 +68,7 @@ function TeamBudgets() {
             void action.run(() => gateway.updateTeam(editing.id, { maxBudget: numOrNull(value) }), 'سقف بودجه به‌روزرسانی شد.').then((r) => r.ok && setEditing(null))
           }}
         >
-          <Field label="سقف بودجه (دلار، مطابق واحد بک‌اند)" type="number" min={0} step="any" dir="ltr" value={value} onChange={(e) => setValue(e.target.value)} hint="برای حذف سقف، خالی بگذارید." />
+          <Field label="سقف بودجه (دلار، مطابق واحد درگاه مدل‌ها)" type="number" min={0} step="any" dir="ltr" value={value} onChange={(e) => setValue(e.target.value)} hint="برای حذف سقف، خالی بگذارید." />
           {action.error && <Alert>{action.error}</Alert>}
           <FormActions busy={action.busy} submitLabel="ذخیره" onCancel={() => setEditing(null)} />
         </form>
@@ -87,7 +87,7 @@ function ModelUsage() {
   return (
     <>
       <Toolbar>
-        <p className="text-[13px] text-muted">{activity.data?.sampled ? 'بر اساس ۱۰۰ درخواست اخیر (نسخه بک‌اند شما گزارش روزانه را پشتیبانی نمی‌کند).' : 'بر اساس گزارش مصرف روزانه بک‌اند.'}</p>
+        <p className="text-[13px] text-muted">{activity.data?.sampled ? 'بر اساس ۱۰۰ درخواست اخیر (نسخهٔ درگاه مدل‌ها گزارش روزانه را پشتیبانی نمی‌کند).' : 'بر اساس گزارش مصرف روزانهٔ درگاه مدل‌ها.'}</p>
         <select aria-label="بازه زمانی" value={days} onChange={(e) => setDays(Number(e.target.value))} className="h-10 rounded-[10px] border border-line bg-white px-3 text-[13px] focus:border-teal focus:outline-none">
           <option value={7}>۷ روز اخیر</option>
           <option value={30}>۳۰ روز اخیر</option>

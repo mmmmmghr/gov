@@ -59,9 +59,9 @@ function Banners({ route }: { route: string }) {
       )}
       {!connection && route !== 'settings' && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#f1dcb4] bg-[#fdf6e9] px-4 py-3 text-[13px] text-[#7a4a00]">
-          <span>داده‌های این صفحه نمایشی هستند. برای نمایش داده‌های زنده، بک‌اند خود را متصل کنید.</span>
+          <span>داده‌های این صفحه نمایشی هستند. برای نمایش داده‌های زنده، با حساب سازمانی به سرویس حکمرانی وارد شوید.</span>
           <a href="#/settings" className="font-fa-bold font-bold text-teal underline-offset-4 hover:underline">
-            اتصال به بک‌اند
+            اتصال به سرویس حکمرانی
           </a>
         </div>
       )}

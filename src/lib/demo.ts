@@ -392,7 +392,7 @@ export class DemoGateway implements Gateway {
 
   async chat(m: string, messages: ChatMessage[], _o: ChatOptions, onDelta: (t: string) => void, signal: AbortSignal) {
     const last = messages[messages.length - 1]?.content ?? ''
-    const reply = `این پاسخ نمایشی از «${m}» است. در حالت نمایشی درخواستی به بک‌اند ارسال نمی‌شود. برای گفتگوی واقعی، در «تنظیمات» آدرس و کلید بک‌اند را وارد کنید.\n\nپیام شما ${last.length.toLocaleString('fa-IR')} نویسه داشت و از کنترل‌های دسترسی و بودجه عبور کرد.`
+    const reply = `این پاسخ نمایشی از «${m}» است. در حالت نمایشی درخواستی به درگاه مدل‌ها ارسال نمی‌شود. برای گفتگوی واقعی، در «تنظیمات» با حساب سازمانی به سرویس حکمرانی وارد شوید.\n\nپیام شما ${last.length.toLocaleString('fa-IR')} نویسه داشت و از کنترل‌های دسترسی و بودجه عبور کرد.`
     for (const word of reply.split(/(\s+)/)) {
       if (signal.aborted) throw new DOMException('aborted', 'AbortError')
       await wait(20)
@@ -408,7 +408,7 @@ export class DemoGateway implements Gateway {
   }
   async image(): Promise<{ src: string; revisedPrompt: string | null }> {
     await wait(500)
-    throw new Error('تولید تصویر در حالت نمایشی در دسترس نیست. بک‌اند را متصل کنید.')
+    throw new Error('تولید تصویر در حالت نمایشی در دسترس نیست. در «تنظیمات» به سرویس حکمرانی وارد شوید.')
   }
 
   async routerConfig() {
@@ -456,11 +456,11 @@ export class DemoGateway implements Gateway {
 
   async speech(): Promise<Blob> {
     await wait(400)
-    throw new Error('تبدیل متن به گفتار در حالت نمایشی در دسترس نیست. بک‌اند را متصل کنید.')
+    throw new Error('تبدیل متن به گفتار در حالت نمایشی در دسترس نیست. در «تنظیمات» به سرویس حکمرانی وارد شوید.')
   }
   async transcribe(_m: string, file: File) {
     await wait(600)
-    return `متن نمایشی برای فایل «${file.name}». در حالت نمایشی فایل صوتی به بک‌اند ارسال نمی‌شود.`
+    return `متن نمایشی برای فایل «${file.name}». در حالت نمایشی فایل صوتی به درگاه مدل‌ها ارسال نمی‌شود.`
   }
   async rerank(_m: string, query: string, documents: string[]) {
     await wait(400)

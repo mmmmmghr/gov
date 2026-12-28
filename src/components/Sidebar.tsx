@@ -4,7 +4,7 @@ import { allRoles, canView, navGroups, roleLabels } from '@/lib/roles'
 
 export default function Sidebar({ current, open, onNavigate }: { current: string; open: boolean; onNavigate: () => void }) {
   const { connection, prefs, me, role, roles, governance, switchDemoRole } = useGateway()
-  const status = connection ? 'متصل به بک‌اند' : 'حالت نمایشی'
+  const status = connection ? 'متصل به سرویس حکمرانی' : 'حالت نمایشی'
   return (
     <nav
       aria-label="ناوبری اصلی"

@@ -63,7 +63,7 @@ function bootstrap(): Notice | null {
   if (localStorage.getItem(LEGACY_KEY) !== null || sessionStorage.getItem(LEGACY_KEY) !== null) {
     localStorage.removeItem(LEGACY_KEY)
     sessionStorage.removeItem(LEGACY_KEY)
-    notices.push('یک کلید دسترسی بک‌اند که نسخهٔ قبلی کنسول در این مرورگر نگه داشته بود پاک شد. اگر کلید اصلی بوده، همین حالا آن را در بک‌اند مدل‌ها بچرخانید.')
+    notices.push('یک کلید دسترسی درگاه مدل‌ها که نسخهٔ قبلی کنسول در این مرورگر نگه داشته بود پاک شد. اگر کلید اصلی بوده، همین حالا آن را در درگاه مدل‌ها بچرخانید.')
   }
   const hash = window.location.hash.replace(/^#/, '')
   if (hash.includes('sso_token=') || hash.includes('sso_error=')) {
