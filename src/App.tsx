@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Sidebar from '@/components/Sidebar'
-import { Card } from '@/components/ui'
+import { Alert, Card } from '@/components/ui'
 import { GatewayProvider, WritableContext, useGateway } from '@/lib/gateway'
 import { canView, canWrite, pages, roleLabels } from '@/lib/roles'
 import Overview from '@/pages/Overview'
@@ -47,25 +47,25 @@ function readRoute(): string {
 }
 
 function Banners({ route }: { route: string }) {
-  const { connection, sessionNotice, role } = useGateway()
+  const { connection, sessionNotice, role, roles, meError } = useGateway()
   return (
     <>
-      {sessionNotice && <div role="alert" className="rounded-[12px] bg-[#fbeaec] px-4 py-3 text-[13px] text-danger">{sessionNotice}</div>}
+      {sessionNotice && <Alert tone={sessionNotice.tone}>{sessionNotice.text}</Alert>}
+      {connection && meError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[#fbeaec] px-4 py-3 text-[13px] text-danger">
+          <span>سرویس حکمرانی پاسخ نداد: {meError} تا برقراری دوباره، هیچ داده‌ای نمایش داده نمی‌شود و کنسول به داده‌های نمایشی برنمی‌گردد.</span>
+          <a href="#/settings" className="font-fa-bold font-bold underline-offset-4 hover:underline">تنظیمات اتصال</a>
+        </div>
+      )}
       {!connection && route !== 'settings' && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#f1dcb4] bg-[#fdf6e9] px-4 py-3 text-[13px] text-[#7a4a00]">
-          <span>داده‌های این صفحه نمایشی هستند. برای نمایش داده‌های زنده، بک‌اند خود را متصل کنید.</span>
+          <span>داده‌های این صفحه نمایشی هستند. برای نمایش داده‌های زنده، با حساب سازمانی به سرویس حکمرانی وارد شوید.</span>
           <a href="#/settings" className="font-fa-bold font-bold text-teal underline-offset-4 hover:underline">
-            اتصال به بک‌اند
+            اتصال به سرویس حکمرانی
           </a>
         </div>
       )}
-      {connection?.mode === 'direct' && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#f3c9bd] bg-[#fdf0ec] px-4 py-3 text-[13px] text-[#8a2f14]">
-          <span>حالت توسعه: کلید اصلی بک‌اند مستقیم از این مرورگر ارسال می‌شود. فقط در محیط آزمایشی استفاده کنید. بخش‌های حکمرانی در این حالت نمایشی هستند.</span>
-          <a href="#/settings" className="font-fa-bold font-bold underline-offset-4 hover:underline">ورود سازمانی</a>
-        </div>
-      )}
-      {canView(route, role) && !canWrite(route, role) && route !== 'overview' && (
+      {role && canView(route, roles) && !canWrite(route, roles) && route !== 'overview' && (
         <div className="rounded-[12px] bg-white px-4 py-3 text-[13px] text-muted">نقش شما ({roleLabels[role]}) در این بخش فقط دسترسی مشاهده دارد.</div>
       )}
     </>
@@ -73,7 +73,7 @@ function Banners({ route }: { route: string }) {
 }
 
 function Shell() {
-  const { role, meLoaded } = useGateway()
+  const { connection, role, roles, meLoaded, meError } = useGateway()
   const [route, setRoute] = useState<string>(readRoute)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -91,7 +91,8 @@ function Shell() {
   }, [route])
 
   const Page = components[route]
-  const allowed = canView(route, role)
+  // Settings stays reachable so a user without a role (or during an outage) can sign in again.
+  const allowed = canView(route, roles) || (route === 'settings' && !!connection)
 
   return (
     <div dir="rtl" lang="fa" className="flex min-h-dvh flex-col bg-canvas text-ink lg:flex-row">
@@ -110,14 +111,20 @@ function Shell() {
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
         <div className="mx-auto flex max-w-[1136px] flex-col gap-[22px]">
           <Banners route={route} />
-          <WritableContext.Provider value={canWrite(route, role)}>
+          <WritableContext.Provider value={canWrite(route, roles) || (route === 'settings' && !!connection)}>
             {!meLoaded ? (
               <p className="rounded-[12px] bg-white p-6 text-center text-[13px] text-muted">در حال بارگذاری…</p>
             ) : allowed ? (
               <Page key={route} />
             ) : (
               <Card title="دسترسی محدود">
-                <p className="text-[14px] text-muted">نقش «{roleLabels[role]}» به این بخش دسترسی ندارد. در صورت نیاز با مالک سازمان تماس بگیرید.</p>
+                <p className="text-[14px] text-muted">
+                  {role
+                    ? `نقش «${roleLabels[role]}» به این بخش دسترسی ندارد. در صورت نیاز با مالک سازمان تماس بگیرید.`
+                    : meError
+                      ? 'تا وقتی پروفایل شما از سرویس حکمرانی دریافت نشود، دسترسی به کنسول بسته است.'
+                      : 'حساب شما نقشی در کنسول حکمرانی ندارد. برای دریافت نقش (مثلاً حسابرس یا مدیر مالی) با مدیر پلتفرم تماس بگیرید.'}
+                </p>
                 <a href="#/overview" className="font-fa-bold text-[14px] font-bold text-teal hover:underline">بازگشت به نمای کلی</a>
               </Card>
             )}

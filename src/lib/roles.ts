@@ -10,9 +10,41 @@ export const roleLabels: Record<Role, string> = {
 }
 export const allRoles = Object.keys(roleLabels) as Role[]
 
+/**
+ * Service role names (contract v1) mapped to console roles. `policy_admin` is the legacy name of
+ * `risk_officer`. `member` and unknown roles grant no console access.
+ */
+const serviceRoleMap: Record<string, Role> = {
+  owner: 'owner',
+  platform_admin: 'platform_admin',
+  risk_officer: 'risk_officer',
+  policy_admin: 'risk_officer',
+  finance: 'finance',
+  manager: 'manager',
+  auditor: 'auditor',
+}
+
+export function toConsoleRole(value: unknown): Role | null {
+  return typeof value === 'string' ? (serviceRoleMap[value] ?? null) : null
+}
+
+export function consoleRoles(serviceRoles: unknown): Role[] {
+  const list = Array.isArray(serviceRoles) ? serviceRoles : typeof serviceRoles === 'string' ? [serviceRoles] : []
+  return allRoles.filter((r) => list.some((s) => serviceRoleMap[String(s)] === r))
+}
+
+/** Highest-ranked role, used for labels and data scoping. */
+export function primaryRole(roles: Role[]): Role | null {
+  return allRoles.find((r) => roles.includes(r)) ?? null
+}
+
+export function hasAnyRole(roles: Role[], allowed: Role[]) {
+  return roles.some((r) => allowed.includes(r))
+}
+
 const ALL = allRoles
-/** Roles allowed through the gateway admin proxy (/v1/admin/gateway/*). */
-export const gatewayRoles: Role[] = ['owner', 'platform_admin']
+/** Roles the service lets through the gateway admin proxy (/v1/admin/gateway/*): platform_admin only. */
+export const gatewayRoles: Role[] = ['platform_admin']
 
 type PageDef = { id: string; label: string; view: Role[]; write: Role[] }
 
@@ -64,9 +96,9 @@ export const navGroups: { label: string; pages: PageDef[] }[] = [
 export const pages = navGroups.flatMap((g) => g.pages)
 export type PageId = string
 
-export function canView(page: string, role: Role) {
-  return pages.find((p) => p.id === page)?.view.includes(role) ?? false
+export function canView(page: string, roles: Role[]) {
+  return hasAnyRole(roles, pages.find((p) => p.id === page)?.view ?? [])
 }
-export function canWrite(page: string, role: Role) {
-  return pages.find((p) => p.id === page)?.write.includes(role) ?? false
+export function canWrite(page: string, roles: Role[]) {
+  return hasAnyRole(roles, pages.find((p) => p.id === page)?.write ?? [])
 }

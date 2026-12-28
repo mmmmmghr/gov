@@ -6,7 +6,10 @@ export type Me = {
   id: string
   name: string
   email: string
-  role: Role
+  /** Primary console role (for labels and scoping); null when the account has no console role. */
+  role: Role | null
+  /** Every console role the account holds; permissions are the union. */
+  roles: Role[]
   levelId: string | null
   teamIds: string[]
   /** Teams this person manages (middle managers see only these). */
@@ -162,6 +165,11 @@ export type GovEvent = {
 }
 export type EventFilter = { user?: string; teamId?: string; decision?: Decision | ''; minScore?: number; maxScore?: number; days: number }
 export type Revealed = { prompt: string; response: string | null }
+/**
+ * Two-person reveal: the first request waits for a second authorised person; that person's call
+ * records the approval; the requester then receives the content once.
+ */
+export type RevealResult = ({ status: 'revealed' } & Revealed) | { status: 'pending_second' } | { status: 'second_recorded' }
 
 export type AdminChange = { id: string; at: string; actor: string; role: Role; action: string; target: string; detail: string }
 
@@ -283,7 +291,7 @@ export interface Governance {
   riskLedger(scope: 'user' | 'team'): Promise<LedgerEntry[]>
 
   events(f: EventFilter): Promise<GovEvent[]>
-  reveal(id: string, reason: string): Promise<Revealed>
+  reveal(id: string, reason: string): Promise<RevealResult>
   adminChanges(days: number): Promise<AdminChange[]>
 
   routingRules: Crud<RoutingRule>

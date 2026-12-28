@@ -100,7 +100,7 @@ function Chat({ models, loading, testKey }: { models: ModelEntry[]; loading: boo
     <section className="flex flex-col gap-3 rounded-[12px] bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-3">
-          <h2 className="font-fa-bold text-[17px] font-bold text-ink">مدل تأییدشده / {gateway.demo ? 'محیط نمایشی' : 'بک‌اند'}</h2>
+          <h2 className="font-fa-bold text-[17px] font-bold text-ink">مدل تأییدشده / {gateway.demo ? 'محیط نمایشی' : 'درگاه مدل‌ها'}</h2>
           <p className="text-[13px] text-muted">پیام‌های شما پیش از ارسال از کنترل‌های دسترسی، هزینه و حفاظت داده عبور می‌کنند.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -5,6 +5,7 @@ import { dateTime, n } from '@/lib/format'
 import { useAction, useGateway, useGovData, useWritable } from '@/lib/gateway'
 import type { IdentityConfig, IdentitySecrets, Mapping, Role } from '@/lib/gov-types'
 import { allRoles, roleLabels } from '@/lib/roles'
+import { consoleRedirectUri } from '@/lib/governance'
 
 type Tab = 'sso' | 'ldap' | 'scim' | 'mappings'
 
@@ -112,7 +113,10 @@ function ConfigForms({ tab }: { tab: 'sso' | 'ldap' | 'scim' }) {
             </Card>
             <Card title="اطلاعات سرویس‌دهنده برای ثبت در ارائه‌دهنده هویت">
               {sso.protocol === 'oidc' ? (
-                <CopyValue label="Redirect URI" value={`${base}/v1/auth/sso/callback`} />
+                <Grid2>
+                  <CopyValue label="Redirect URI (ثبت در ارائه‌دهندهٔ هویت)" value={`${base}/v1/auth/sso/callback`} />
+                  <CopyValue label="مبدأ کنسول (SSO_REDIRECT_ORIGINS در سرویس)" value={new URL(consoleRedirectUri()).origin} />
+                </Grid2>
               ) : (
                 <Grid2>
                   <CopyValue label="SP Entity ID" value={`${base}/v1/auth/saml/metadata`} />

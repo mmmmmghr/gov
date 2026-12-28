@@ -76,7 +76,7 @@ export default function Guardrails() {
         loading={guardrails.loading}
         rows={guardrails.data}
         rowKey={(g) => g.id ?? g.name}
-        empty={<>هیچ Guardrail در بک‌اند پیکربندی نشده است. با «قاعده جدید» یا بخش <code dir="ltr">guardrails</code> فایل <code dir="ltr">config.yaml</code> قاعده تعریف کنید.</>}
+        empty={<>هیچ Guardrail در درگاه مدل‌ها پیکربندی نشده است. با «قاعده جدید» یا بخش <code dir="ltr">guardrails</code> فایل <code dir="ltr">config.yaml</code> قاعده تعریف کنید.</>}
         columns={[
           { key: 'n', header: 'قاعده', render: (g) => <span dir="ltr">{g.name}</span> },
           { key: 't', header: 'موتور بررسی', render: (g) => <span dir="ltr">{g.type}</span> },

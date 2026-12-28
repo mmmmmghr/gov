@@ -24,7 +24,7 @@ export default function Access() {
       <StatGrid>
         <StatCard label="تیم‌ها" loading={!teams.data && teams.loading} value={n(teams.data?.length ?? 0)} hint={`${n((teams.data ?? []).filter((t) => !t.blocked).length)} فعال`} />
         <StatCard label="کلیدهای API" loading={!keys.data && keys.loading} value={n(keyList.length)} hint="دارای دامنه دسترسی" />
-        <StatCard label="کاربران" loading={!users.data && users.loading} value={users.error ? '—' : n(users.data?.total ?? 0)} hint="فهرست کاربران بک‌اند" />
+        <StatCard label="کاربران" loading={!users.data && users.loading} value={users.error ? '—' : n(users.data?.total ?? 0)} hint="فهرست کاربران درگاه مدل‌ها" />
         <StatCard label="مسدودشده" loading={!keys.data && keys.loading} value={n(keyList.filter((k) => k.blocked).length)} tone="warn" hint="کلیدهای معلق" />
       </StatGrid>
       <Tabs<Tab>

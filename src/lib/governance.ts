@@ -27,11 +27,12 @@ import type {
   Policy,
   PolicyDraft,
   Rates,
-  Revealed,
+  RevealResult,
   Simulation,
   SyncStatus,
 } from './gov-types'
 import { GatewayError } from './litellm'
+import { consoleRoles, toConsoleRole } from './roles'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -102,7 +103,7 @@ export class HttpGovernance implements Governance {
       })
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e
-      throw new GatewayError('اتصال به بک‌اند برقرار نشد. آدرس سرویس و دسترسی شبکه را بررسی کنید.', 0)
+      throw new GatewayError('اتصال به سرویس حکمرانی برقرار نشد. آدرس سرویس و دسترسی شبکه را بررسی کنید.', 0)
     }
     if (!res.ok) {
       const text = await res.text()
@@ -113,7 +114,7 @@ export class HttpGovernance implements Governance {
         /* plain text */
       }
       if (res.status === 401) this.onUnauthorized()
-      throw new GatewayError(message(body, res.status), res.status)
+      throw new GatewayError(message(body, res.status), res.status, typeof body?.error?.code === 'string' ? body.error.code : undefined)
     }
     return res
   }
@@ -143,8 +144,25 @@ export class HttpGovernance implements Governance {
     }
   }
 
-  me() {
-    return this.json<Me>('/v1/me')
+  /**
+   * The service declares the console role (`role`); the console does not derive it. `roles[]`
+   * only widens permissions with other roles the same account holds. No declared role means no access.
+   */
+  async me(): Promise<Me> {
+    const raw = await this.json('/v1/me')
+    const role = toConsoleRole(raw?.role)
+    const roles = role ? [...new Set([role, ...consoleRoles(raw?.roles)])] : []
+    const teamIds: string[] = Array.isArray(raw?.teamIds) ? raw.teamIds : raw?.teamId ? [raw.teamId] : []
+    return {
+      id: String(raw?.id ?? ''),
+      name: raw?.name ?? raw?.displayName ?? raw?.email ?? '—',
+      email: raw?.email ?? '',
+      role,
+      roles,
+      levelId: raw?.levelId ?? raw?.level?.id ?? null,
+      teamIds,
+      managedTeamIds: Array.isArray(raw?.managedTeamIds) ? raw.managedTeamIds : [],
+    }
   }
   async teams() {
     return this.items<{ id: string; name: string }>(await this.json('/v1/teams'))
@@ -202,8 +220,16 @@ export class HttpGovernance implements Governance {
     if (f.maxScore !== undefined) q.set('maxScore', String(f.maxScore))
     return this.items<GovEvent>(await this.json(`/v1/events?${q}`))
   }
-  reveal(id: string, reason: string) {
-    return this.send<Revealed>('POST', `/v1/events/${encodeURIComponent(id)}/reveal`, { reason })
+  async reveal(id: string, reason: string): Promise<RevealResult> {
+    try {
+      const res = await this.fetch(`/v1/events/${encodeURIComponent(id)}/reveal`, { method: 'POST', body: JSON.stringify({ reason }) })
+      if (res.status === 202) return { status: 'second_recorded' }
+      const body = await res.json()
+      return { status: 'revealed', prompt: String(body?.prompt ?? ''), response: body?.response ?? null }
+    } catch (e) {
+      if (e instanceof GatewayError && e.status === 409 && e.code === 'second_approval_required') return { status: 'pending_second' }
+      throw e
+    }
   }
   async adminChanges(days: number) {
     return this.items<AdminChange>(await this.json(`/v1/audit/admin-changes?days=${days}`))
@@ -256,8 +282,51 @@ export class HttpGovernance implements Governance {
   }
 }
 
-/** Builds the SSO start URL; the service redirects back with #sso_token=…&expires_in=…. */
+/** Exact console address the service redirects back to; its origin must be in SSO_REDIRECT_ORIGINS. */
+export function consoleRedirectUri() {
+  return `${window.location.origin}${window.location.pathname}`
+}
+
+/**
+ * Server-side sign-in: the service runs OIDC + PKCE with the identity provider and returns an opaque,
+ * revocable session to `#sso_token=…&expires_in=…` (or `#sso_error=…`).
+ */
 export function ssoStartUrl(serviceUrl: string) {
-  const back = `${window.location.origin}${window.location.pathname}`
-  return `${serviceUrl.replace(/\/+$/, '')}/v1/auth/sso/start?redirect_uri=${encodeURIComponent(back)}`
+  return `${serviceUrl.trim().replace(/\/+$/, '')}/v1/auth/sso/start?redirect_uri=${encodeURIComponent(consoleRedirectUri())}`
+}
+
+/**
+ * Outcome of `POST /v1/auth/logout`. `revoked` is true only when the service explicitly answers
+ * 2xx `{ revoked: true }`. A bare `{ ok: true }` only acknowledges the request: the service also
+ * returns it for tokens it cannot revoke (anything that is not a `gs_` session). Network failure,
+ * timeout, 401 and other statuses are unconfirmed too. This says nothing about the
+ * identity-provider session, which the service does not end.
+ */
+export type LogoutOutcome = { revoked: true } | { revoked: false; reason: string }
+
+const LOGOUT_TIMEOUT_MS = 8000
+/** Prefix of the service's own revocable console sessions (contract v1). */
+const SESSION_PREFIX = 'gs_'
+
+export async function serviceLogout(serviceUrl: string, token: string): Promise<LogoutOutcome> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), LOGOUT_TIMEOUT_MS)
+  try {
+    const res = await fetch(`${serviceUrl.trim().replace(/\/+$/, '')}/v1/auth/logout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: ctrl.signal,
+    })
+    const body = (await res.json().catch(() => null)) as { ok?: unknown; revoked?: unknown } | null
+    if (res.ok && body?.revoked === true) return { revoked: true }
+    if (!token.startsWith(SESSION_PREFIX)) return { revoked: false, reason: 'توکن واردشده نشست قابل ابطال سرویس نیست و تا زمان انقضای خود معتبر می‌ماند' }
+    if (res.status === 401) return { revoked: false, reason: 'سرویس این نشست را نپذیرفت؛ شاید پیش‌تر منقضی یا باطل شده باشد، اما ابطال آن تأیید نشد' }
+    if (res.ok && body?.revoked === false) return { revoked: false, reason: 'سرویس اعلام کرد نشستی برای ابطال نیافت' }
+    if (res.ok) return { revoked: false, reason: 'سرویس فقط دریافت درخواست خروج را اعلام کرد، نه ابطال نشست' }
+    return { revoked: false, reason: `سرویس خطای ${res.status} برگرداند` }
+  } catch {
+    return { revoked: false, reason: ctrl.signal.aborted ? `سرویس در ${LOGOUT_TIMEOUT_MS / 1000} ثانیه پاسخ نداد` : 'ارتباط با سرویس برقرار نشد' }
+  } finally {
+    clearTimeout(timer)
+  }
 }

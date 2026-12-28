@@ -98,7 +98,7 @@ function Routing() {
 
   return (
     <form onSubmit={save} className="flex flex-col gap-[22px]">
-      {!form.loaded && <Alert tone="info">بک‌اند مقادیر فعلی مسیریابی را گزارش نکرد. با ذخیره، مقادیر زیر جایگزین تنظیمات فعلی می‌شوند.</Alert>}
+      {!form.loaded && <Alert tone="info">درگاه مدل‌ها مقادیر فعلی مسیریابی را گزارش نکرد. با ذخیره، مقادیر زیر جایگزین تنظیمات فعلی می‌شوند.</Alert>}
       <Card title="راهبرد توزیع بار" subtitle="درخواست‌ها بین استقرارهایی که نام عمومی یکسان دارند چگونه پخش شوند.">
         <div className="flex flex-col gap-4">
           <Select label="راهبرد" value={form.routingStrategy} onChange={(e) => setForm({ ...form, routingStrategy: e.target.value })}>
@@ -122,7 +122,7 @@ function Routing() {
       <Notices error={action.error} notice={action.notice} onDismiss={() => action.setNotice(null)} />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={action.busy}>{action.busy ? 'در حال ذخیره…' : 'ذخیره تنظیمات مسیریابی'}</Button>
-        <span className="text-[12px] text-muted">ذخیره از رابط نیازمند فعال بودن ذخیره پیکربندی در پایگاه داده بک‌اند است.</span>
+        <span className="text-[12px] text-muted">ذخیره از رابط نیازمند فعال بودن ذخیره پیکربندی در پایگاه دادهٔ درگاه مدل‌ها است.</span>
       </div>
     </form>
   )
@@ -214,7 +214,7 @@ function PassThroughs() {
     if (r.ok) setOpen(false)
   }
 
-  const base = connection?.mode === 'direct' ? connection.baseUrl.replace(/\/+$/, '') : '‹آدرس درگاه›'
+  const base = '‹آدرس درگاه›'
 
   return (
     <>
@@ -304,7 +304,7 @@ function ObservabilityTab() {
           </Button>
         }
       >
-        <p className="text-[13px] text-muted">نرخ استفاده از حافظه نهان در «ردپای حسابرسی» برای هر درخواست قابل مشاهده است. پیکربندی نوع حافظه (Redis، S3، معنایی) در فایل پیکربندی بک‌اند انجام می‌شود.</p>
+        <p className="text-[13px] text-muted">نرخ استفاده از حافظه نهان در «ردپای حسابرسی» برای هر درخواست قابل مشاهده است. پیکربندی نوع حافظه (Redis، S3، معنایی) در فایل پیکربندی درگاه مدل‌ها انجام می‌شود.</p>
       </Card>
       <Grid2>
         <Card title="ثبت و پایش" subtitle="Langfuse، OpenTelemetry، Prometheus، Datadog و …">

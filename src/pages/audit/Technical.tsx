@@ -8,7 +8,7 @@ const inputCls = 'h-10 rounded-[10px] border border-line bg-white px-3 text-[13p
 
 function Json({ value }: { value: unknown }) {
   if (value === null || value === undefined || value === '' || (typeof value === 'object' && !Object.keys(value as object).length)) {
-    return <p className="text-[12px] text-muted">ثبت نشده است. برای ذخیره محتوای درخواست، <code dir="ltr">store_prompts_in_spend_logs: true</code> را در تنظیمات بک‌اند فعال کنید.</p>
+    return <p className="text-[12px] text-muted">ثبت نشده است. برای ذخیره محتوای درخواست، <code dir="ltr">store_prompts_in_spend_logs: true</code> را در تنظیمات درگاه مدل‌ها فعال کنید.</p>
   }
   const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
   return (
@@ -137,7 +137,7 @@ export default function TechnicalLog() {
           { key: 'x', header: '', render: (r) => <Button size="sm" variant="ghost" onClick={() => setSelected(r)}>جزئیات</Button> },
         ]}
       />
-      <p className="text-[12px] text-muted">نمایش {n(rows.length)} درخواست · حداکثر ۱۰۰ درخواست اخیر هر بازه از بک‌اند دریافت می‌شود.</p>
+      <p className="text-[12px] text-muted">نمایش {n(rows.length)} درخواست · حداکثر ۱۰۰ درخواست اخیر هر بازه از درگاه مدل‌ها دریافت می‌شود.</p>
       <Dialog open={!!selected} title="جزئیات درخواست" onClose={() => setSelected(null)}>
         {selected && <Detail log={selected} team={teamName(selected)} />}
       </Dialog>

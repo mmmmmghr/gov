@@ -133,7 +133,7 @@ function Models() {
         loading={models.loading}
         rows={models.data}
         rowKey={(m) => m.id}
-        empty="مدلی در بک‌اند ثبت نشده است."
+        empty="مدلی در درگاه مدل‌ها ثبت نشده است."
         columns={[
           {
             key: 'm',
@@ -187,7 +187,7 @@ function Models() {
             header: '',
             render: (m) =>
               m.inDb ? (
-                <Button size="sm" variant="danger" disabled={action.busy} onClick={() => action.confirmRun(`مدل «${m.name}» از بک‌اند حذف شود؟`, () => gateway.deleteModel(m.id), 'مدل حذف شد.')}>
+                <Button size="sm" variant="danger" disabled={action.busy} onClick={() => action.confirmRun(`مدل «${m.name}» از درگاه مدل‌ها حذف شود؟`, () => gateway.deleteModel(m.id), 'مدل حذف شد.')}>
                   حذف
                 </Button>
               ) : (
@@ -208,7 +208,7 @@ function Models() {
           )}
         </div>
       )}
-      <p className="text-[12px] text-muted">طبقه‌بندی داده و سطح ریسک، برچسب‌های حکمرانی هستند و در همین مرورگر ذخیره می‌شوند. افزودن مدل از رابط نیازمند فعال بودن <code dir="ltr">STORE_MODEL_IN_DB=True</code> در بک‌اند است.</p>
+      <p className="text-[12px] text-muted">طبقه‌بندی داده و سطح ریسک، برچسب‌های حکمرانی هستند و در همین مرورگر ذخیره می‌شوند. افزودن مدل از رابط نیازمند فعال بودن <code dir="ltr">STORE_MODEL_IN_DB=True</code> در درگاه مدل‌ها است.</p>
 
       <Dialog open={open} title="افزودن مدل" onClose={() => setOpen(false)}>
         <form className="flex flex-col gap-4" onSubmit={submit}>
@@ -228,7 +228,7 @@ function Models() {
           <Field label="شناسه مدل نزد ارائه‌دهنده" dir="ltr" placeholder={provider.example} value={form.modelId} onChange={(e) => setForm({ ...form, modelId: e.target.value, name: form.name || e.target.value })} />
           <Field label="نام عمومی (برای کاربران)" dir="ltr" placeholder="gpt-4o" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} hint="چند استقرار با یک نام عمومی، به‌صورت خودکار بین هم توزیع بار می‌شوند." />
           {needsBase && <Field label="آدرس API" dir="ltr" placeholder="https://..." value={form.apiBase} onChange={(e) => setForm({ ...form, apiBase: e.target.value })} />}
-          <Field label="کلید API ارائه‌دهنده" type="password" dir="ltr" autoComplete="off" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} hint="به‌صورت رمزنگاری‌شده در پایگاه داده بک‌اند ذخیره می‌شود. می‌توانید از os.environ/NAME استفاده کنید." />
+          <Field label="کلید API ارائه‌دهنده" type="password" dir="ltr" autoComplete="off" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} hint="به‌صورت رمزنگاری‌شده در پایگاه دادهٔ درگاه مدل‌ها ذخیره می‌شود. می‌توانید از os.environ/NAME استفاده کنید." />
           {form.provider === 'azure' && <Field label="نسخه API" dir="ltr" placeholder="2024-10-21" value={form.apiVersion} onChange={(e) => setForm({ ...form, apiVersion: e.target.value })} />}
           <Grid2>
             <Field label="هزینه ورودی هر میلیون توکن ($)" type="number" min={0} step="any" dir="ltr" value={form.inCost} onChange={(e) => setForm({ ...form, inCost: e.target.value })} />
@@ -254,7 +254,7 @@ function McpServers() {
   return (
     <>
       <Toolbar>
-        <p className="text-[13px] text-muted">ابزارهای Model Context Protocol که از طریق درگاه بک‌اند در اختیار مدل‌ها قرار می‌گیرند.</p>
+        <p className="text-[13px] text-muted">ابزارهای Model Context Protocol که از طریق درگاه مدل‌ها در اختیار مدل‌ها قرار می‌گیرند.</p>
         <Button onClick={() => { action.setError(null); setForm({ name: '', url: '', transport: 'http', description: '', authType: 'none' }); setOpen(true) }}>افزودن سرور MCP</Button>
       </Toolbar>
       {servers.error && <Alert>{servers.error}</Alert>}
@@ -331,7 +331,7 @@ export default function Inventory() {
     <>
       <PageHeader title="فهرست سامانه‌های هوش مصنوعی" subtitle="مدل‌های مجاز هوش مصنوعی و ریسک ارائه‌دهندگان را مدیریت کنید." />
       <StatGrid>
-        <StatCard label="مدل‌ها" loading={loading} value={n(list.length)} hint="ثبت‌شده در بک‌اند" />
+        <StatCard label="مدل‌ها" loading={loading} value={n(list.length)} hint="ثبت‌شده در درگاه مدل‌ها" />
         <StatCard label="ارائه‌دهندگان" loading={loading} value={n(providerSet.size)} hint="متصل" />
         <StatCard label="محدودشده" loading={loading} value={n(restricted)} tone={restricted ? 'warn' : 'teal'} hint="بدون دسترسی هیچ تیمی" />
         <StatCard label="محلی" loading={loading} value={n(local)} hint="میزبانی‌شده در سازمان" />

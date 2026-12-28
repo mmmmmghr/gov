@@ -46,6 +46,8 @@ export class GatewayError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Machine-readable `error.code` from the governance service, when present. */
+    readonly code?: string,
   ) {
     super(message)
   }
@@ -116,7 +118,7 @@ export class LiteLLMGateway implements Gateway {
       })
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e
-      throw new GatewayError('اتصال به بک‌اند برقرار نشد. آدرس، دسترسی شبکه و تنظیمات CORS را بررسی کنید.', 0)
+      throw new GatewayError('اتصال به سرویس حکمرانی برقرار نشد. آدرس سرویس، دسترسی شبکه و تنظیمات CORS سرویس را بررسی کنید.', 0)
     }
     const text = await res.text()
     let body: Raw = null
@@ -128,7 +130,7 @@ export class LiteLLMGateway implements Gateway {
     if (!res.ok) {
       let msg = errorMessage(body, `خطای ${res.status}`)
       if (res.status === 401 || res.status === 403) msg = `کلید دسترسی نامعتبر است یا مجوز کافی ندارد. ${msg === `خطای ${res.status}` ? '' : `(${msg})`}`.trim()
-      if (res.status === 404) msg = 'این قابلیت در نسخه بک‌اند شما در دسترس نیست یا یافت نشد.'
+      if (res.status === 404) msg = 'این قابلیت در نسخهٔ درگاه مدل‌ها در دسترس نیست یا یافت نشد.'
       throw new GatewayError(msg, res.status)
     }
     return body as T
@@ -140,7 +142,7 @@ export class LiteLLMGateway implements Gateway {
     try {
       res = await fetch(`${this.base}${path}`, { ...init, headers: { Authorization: `Bearer ${key || this.apiKey}`, ...(init.headers ?? {}) } })
     } catch {
-      throw new GatewayError('اتصال به بک‌اند برقرار نشد.', 0)
+      throw new GatewayError('اتصال به سرویس حکمرانی برقرار نشد.', 0)
     }
     if (!res.ok) {
       const text = await res.text()
@@ -759,7 +761,7 @@ export class LiteLLMGateway implements Gateway {
       })
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e
-      throw new GatewayError('اتصال به بک‌اند برقرار نشد.', 0)
+      throw new GatewayError('اتصال به سرویس حکمرانی برقرار نشد.', 0)
     }
     if (!res.ok || !res.body) {
       const text = await res.text()
