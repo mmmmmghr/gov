@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Vazirmatn:Bold';
+  src: url('https://static.figma.com/font/Vazirmatn_wght__2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn:Regular';
+  src: url('https://static.figma.com/font/Vazirmatn_wght__2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@theme {
+  --font-fa: 'Vazirmatn:Regular', Tahoma, sans-serif;
+  --font-fa-bold: 'Vazirmatn:Bold', Tahoma, sans-serif;
+
+  --color-canvas: #f3f6fa;
+  --color-ink: #14253a;
+  --color-muted: #62758c;
+  --color-teal: #087f79;
+  --color-teal-soft: #a8d7d4;
+  --color-mint: #e5f5f2;
+  --color-danger: #b33b4a;
+  --color-warn: #a35a00;
+  --color-nav: #101d2d;
+  --color-nav-active: #244b54;
+  --color-nav-active-text: #c4fff2;
+  --color-nav-text: #cfdae7;
+  --color-nav-sub: #94b8c3;
+  --color-nav-line: #31485b;
+  --color-line: #e3e9f0;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-family: var(--font-fa);
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
